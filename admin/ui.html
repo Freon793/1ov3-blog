@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>后台 · 1OV3</title>
+<style>
+:root{
+  --bg:#131315; --bg-alt:#191919; --panel:#1f1f22; --panel-2:#242427; --panel-hi:#28282c;
+  --line:#35373c; --line-soft:#29292c; --fg:#e8e6e3; --fg-dim:#ababab; --fg-mute:#8d8d8d; --fg-faint:#585858;
+  --acc:#fffa00; --acc2:#18d1ff; --ok:#00ffa2; --err:#ff1aac;
+  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --disp:'Rajdhani',system-ui,sans-serif;
+  --body:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+}
+*{box-sizing:border-box}
+/* ⚠️ 必须放在所有 display 规则之前生效：HTML 的 hidden 属性靠 UA 样式表
+   [hidden]{display:none} 生效，但 #id 选择器的 display 会覆盖它。
+   这条 !important 规则保证 hidden 永远有效。 */
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 var(--body)}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--acc2)}
+code,pre{font-family:var(--mono)}
+
+/* ── 登录 ── */
+#login{min-height:100vh;display:grid;place-items:center}
+.login-box{width:min(340px,88vw);border:1px solid var(--line);background:var(--panel);padding:28px}
+.login-box h1{font:700 22px/1 var(--disp);letter-spacing:.06em;margin:0 0 6px;text-transform:uppercase}
+.login-box .sub{font:400 11px/1 var(--mono);color:var(--fg-faint);letter-spacing:.2em;margin-bottom:22px}
+.login-box .bar{height:4px;background:linear-gradient(90deg,var(--err) 0 25%,var(--ok) 25% 50%,var(--acc) 50% 75%,transparent 75%);margin-bottom:22px}
+
+/* ── 布局 ── */
+#app{display:grid;grid-template-columns:190px 1fr;min-height:100vh}
+aside{background:var(--bg-alt);border-right:1px solid var(--line);padding:16px 0;display:flex;flex-direction:column;gap:2px}
+aside .logo{padding:0 16px 14px;font:700 16px/1 var(--disp);letter-spacing:.14em;text-transform:uppercase}
+aside .logo small{display:block;font:400 9px/1 var(--mono);color:var(--fg-faint);letter-spacing:.2em;margin-top:4px}
+aside button{background:none;border:0;text-align:left;padding:9px 16px;color:var(--fg-mute);cursor:pointer;border-left:3px solid transparent;font-size:13px;transition:.15s}
+aside button:hover{background:var(--panel);color:var(--fg)}
+aside button.on{color:var(--acc);border-left-color:var(--acc);background:var(--panel)}
+aside .spacer{flex:1}
+aside .foot{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+main{padding:22px 26px;overflow-x:hidden}
+
+/* ── 通用 ── */
+h2.page{font:700 19px/1.2 var(--disp);letter-spacing:.04em;margin:0 0 4px}
+.hint{font:400 11px/1.6 var(--mono);color:var(--fg-faint);margin-bottom:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{border:1px solid var(--line);background:var(--panel);padding:14px;margin-bottom:10px}
+.card h3{font:700 15px/1.3 var(--disp);margin:0 0 4px}
+.card .meta{font:400 11px/1.5 var(--mono);color:var(--fg-faint)}
+.card .actions{margin-top:10px;display:flex;gap:8px}
+
+.btn{background:var(--acc);color:#131315;border:0;border-left:6px solid #e6de01;padding:8px 16px;cursor:pointer;font:700 14px/1 var(--disp);letter-spacing:.04em;transition:.15s}
+.btn:hover{background:#e6de01}
+.btn.g{border:1px solid var(--line);border-left:6px solid var(--line);background:var(--panel);color:var(--fg)}
+.btn.g:hover{border-color:var(--acc);border-left-color:var(--acc);color:var(--acc)}
+.btn.sm{padding:5px 11px;font-size:12px;border-left-width:4px}
+.btn.danger{background:transparent;border:1px solid var(--err);border-left:6px solid var(--err);color:var(--err)}
+.btn.danger:hover{background:rgba(255,26,172,.12)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+label.f{display:block;margin-bottom:12px}
+label.f > span{display:block;font:400 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-faint);margin-bottom:5px}
+input[type=text],input[type=password],input[type=date],input[type=number],textarea,select{
+  width:100%;background:var(--bg-alt);border:1px solid var(--line);padding:8px 10px;outline:none;transition:.15s}
+input:focus,textarea:focus,select:focus{border-color:var(--acc2)}
+textarea{resize:vertical;font-family:var(--mono);font-size:13px;line-height:1.7}
+textarea.md{min-height:340px}
+
+fieldset{border:1px solid var(--line);padding:12px 14px;margin:0 0 14px}
+legend{font:400 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--acc);padding:0 6px}
+.item{border:1px solid var(--line-soft);background:var(--panel-2);padding:10px;margin-bottom:8px;position:relative}
+.item .del{position:absolute;top:8px;right:8px}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.editor{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.preview{border:1px solid var(--line);background:var(--panel);padding:16px;min-height:340px;max-height:70vh;overflow:auto}
+.preview h1,.preview h2,.preview h3{font-family:var(--disp);border-left:4px solid var(--acc);padding-left:10px}
+.preview pre{background:var(--bg-alt);border-left:3px solid var(--acc2);padding:10px;overflow:auto}
+.preview code{background:var(--panel-2);padding:1px 5px;color:var(--acc)}
+.preview pre code{background:none;color:var(--fg);padding:0}
+.preview table{width:100%;border-collapse:collapse}
+.preview th,.preview td{border:1px solid var(--line);padding:5px 8px}
+.preview blockquote{border-left:4px solid var(--acc);margin:1em 0;padding:4px 12px;background:var(--panel-2)}
+.preview img{max-width:100%}
+
+.log{background:#0d0d0f;border:1px solid var(--line);padding:12px;font:400 12px/1.6 var(--mono);white-space:pre-wrap;max-height:340px;overflow:auto}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--acc);padding:11px 16px;font-size:13px;z-index:99;max-width:360px}
+.toast.err{border-left-color:var(--err)}
+.toast.ok{border-left-color:var(--ok)}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.imgs .im{border:1px solid var(--line);background:var(--panel);padding:8px}
+.imgs img{width:100%;height:100px;object-fit:cover;background:var(--bg-alt);margin-bottom:6px}
+.imgs .n{font:400 10px/1.4 var(--mono);color:var(--fg-faint);word-break:break-all}
+.tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag-i{background:var(--panel-2);border:1px solid var(--line);padding:2px 8px;font:400 11px/1.6 var(--mono);display:inline-flex;gap:6px;align-items:center}
+.tag-i b{cursor:pointer;color:var(--err);font-weight:400}
+/* ── 影像：相册素材 ── */
+.al-ticket{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.al-ticket-label{font:400 11px/1.6 var(--mono);color:var(--fg-faint);letter-spacing:.06em}
+.al-ticket select{min-width:220px}
+.al-row{border:1px solid var(--line);background:var(--panel);padding:12px;margin-bottom:12px}
+.al-row-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.al-row-head b{font:700 13px/1 var(--mono);color:var(--acc);min-width:22px}
+.al-row-head input{flex:1}
+.al-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.al-slot{position:relative;border:1px dashed var(--line);background:var(--bg-alt);min-height:104px;display:flex;align-items:center;justify-content:center;text-align:center}
+.al-slot-empty{cursor:pointer;color:var(--fg-faint);font-size:12px}
+.al-slot-empty:hover{border-color:var(--acc);color:var(--acc)}
+.al-slot-full{display:block;border-style:solid;padding:0}
+.al-slot-full img{display:block;width:100%;height:104px;object-fit:cover;background:#000}
+.al-slot-ops{display:flex;gap:6px;padding:6px}
+.al-slot-ops .btn{flex:1;text-align:center;cursor:pointer}
+.al-slot-info{font:400 10px/1.5 var(--mono);color:var(--fg-faint);word-break:break-all;padding:0 6px 6px}
+@media(max-width:900px){.al-slots{grid-template-columns:1fr}}
+@media(max-width:900px){#app{grid-template-columns:1fr}.editor{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="login" hidden>
+  <form class="login-box" onsubmit="doLogin(event)">
+    <h1>1OV3 后台</h1>
+    <div class="sub">ADMIN CONSOLE</div>
+    <div class="bar"></div>
+    <label class="f"><span>密码</span><input type="password" id="pw" autocomplete="current-password" autofocus></label>
+    <button class="btn" type="submit" id="login-btn" style="width:100%">登录</button>
+    <div id="login-err" style="color:var(--err);font-size:12px;margin-top:10px;min-height:18px"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <aside>
+    <div class="logo">1OV3<small>Admin Console</small></div>
+    <button data-v="publish">▸ 发布</button>
+    <button data-v="posts">文章</button>
+    <button data-v="solutions">题解</button>
+    <button data-v="essays">杂谈</button>
+    <button data-v="pages">独立页面</button>
+    <button data-v="settings">站点文案</button>
+    <div class="spacer"></div>
+    <div class="foot">
+      <button data-v="password" style="padding-left:0">修改密码</button>
+      <button onclick="doLogout()" style="padding-left:0">退出登录</button>
+    </div>
+  </aside>
+  <main id="view"></main>
+</div>
+
+<script src="/vendor/marked.js"></script>
+<script>
+/* ═══════════════ 基础 ═══════════════ */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { credentials: 'same-origin', ...opts });
+  const ct = r.headers.get('content-type') || '';
+  const body = ct.includes('json') ? await r.json() : { error: await r.text() };
+  if (!r.ok) {
+    /* 把响应体挂到 Error 上：接口失败时常常还带了有用的上下文
+       （最典型的是「发布」返回的构建日志 —— 只弹一句"构建失败"等于没说）。 */
+    const err = new Error(body.error || ('HTTP ' + r.status));
+    err.status = r.status;
+    err.body = body;
+    throw err;
+  }
+  return body;
+}
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+/* 集合列表必须与 astro.config 的 content 集合、站点导航三者一致 —— 只列内容分类 + 独立页面 */
+const COLL = { posts: '文章 / 影像', solutions: '题解', essays: '杂谈', pages: '独立页面' };
+/* 题解的平台枚举 —— 必须与 src/utils/solutions.ts 的 PLATFORM_KEYS 一致。
+   后台是纯 JS、引不到那个 TS 模块，只能抄一份；scripts/verify-admin.mjs
+   会把两处解析出来比对，漏改一个平台会被拦下。 */
+const SOL_PLATFORMS = [['luogu', '洛谷'], ['leetcode', '力扣'], ['nowcoder', '牛客'], ['other', '其他']];
+let STATE = { view: 'publish', entries: {}, settings: null };
+
+/* ═══════════════ 登录 ═══════════════ */
+/** 显隐切换：同时设 hidden 属性和 inline style，双保险 */
+function show(id, on) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.hidden = !on;
+  el.style.display = on ? '' : 'none';
+}
+
+async function boot() {
+  try {
+    const s = await api('/api/session');
+    if (s.authed) {
+      show('login', false);
+      showApp();
+    } else {
+      show('app', false);
+      show('login', true);
+      setTimeout(() => $('#pw')?.focus(), 40);
+    }
+  } catch (e) {
+    show('app', false);
+    show('login', true);
+    $('#login-err').textContent = '无法连接后台服务：' + e.message;
+  }
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  const btn = $('#login-btn');
+  const err = $('#login-err');
+  err.textContent = '';
+  btn.disabled = true;
+  btn.textContent = '登录中…';
+  try {
+    await api('/api/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: $('#pw').value })
+    });
+    $('#pw').value = '';
+    show('login', false);
+    await showApp();
+  } catch (err2) {
+    err.textContent = /401|密码/.test(err2.message) ? '密码错误，请重试' : err2.message;
+    $('#pw').select();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '登录';
+  }
+}
+
+async function doLogout() {
+  try { await api('/api/logout', { method: 'POST' }); } catch (e) {}
+  location.reload();
+}
+
+async function showApp() {
+  show('login', false);
+  show('app', true);
+  document.querySelectorAll('aside button[data-v]').forEach(b => {
+    b.onclick = () => { STATE.view = b.dataset.v; render(); };
+  });
+  await render();
+}
+
+/* ═══════════════ 路由 ═══════════════ */
+async function render() {
+  document.querySelectorAll('aside button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === STATE.view));
+  const v = STATE.view;
+  if (v === 'settings') return viewSettings();
+  if (v === 'publish') return viewPublish();
+  if (v === 'password') return viewPassword();
+  if (COLL[v]) return viewList(v);
+}
+
+/* ═══════════════ 发布 ═══════════════ */
+async function viewPublish() {
+  let st = { purgeReady: false, domain: '1ov3.me', siteOut: '/out' };
+  try { st = await api('/api/deploy-status'); } catch (e) {}
+
+  $('#view').innerHTML = `
+    <h2 class="page">发布</h2>
+    <div class="hint">构建静态站点 → 同步到线上目录 → 清除 CDN 缓存</div>
+
+    <fieldset><legend>发布环境（只读）</legend>
+      <div class="hint" style="margin:0 0 10px">
+        Cloudflare 的 Zone ID / API Token 只能在服务器的 <code>.admin.json</code> 里改 ——
+        后台不再暴露这两个字段，避免填错后清缓存静默失效。
+      </div>
+      <div class="row" style="gap:18px;flex-wrap:wrap">
+        <span class="hint" style="margin:0">域名：<b>${esc(st.domain)}</b></span>
+        <span class="hint" style="margin:0">产物目录：<b>${esc(st.siteOut)}</b></span>
+        <span class="hint" style="margin:0">清缓存：<b style="color:${st.purgeReady ? 'var(--ok, #00ffa2)' : 'var(--err)'}">${st.purgeReady ? '已配置' : '未配置（发布不会清 CDN）'}</b></span>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>执行发布</legend>
+      <div class="hint" style="margin:0 0 12px">
+        这里发布的是<b>服务器上的当前代码</b>（含你在 code-server 里改的文件）。<br>
+        本机上改的东西要先跑 <code>node scripts/deploy.mjs "说明"</code> 送上来。<br>
+        构建失败或产物不完整时会<b>直接中止，不会动线上文件</b>，并把日志显示在下面。
+      </div>
+      <button class="btn" id="pub">开始发布</button>
+      <div id="publog" style="margin-top:16px"></div>
+    </fieldset>`;
+
+  $('#pub').onclick = async () => {
+    const b = $('#pub'); b.disabled = true; b.textContent = '构建中…';
+    try {
+      const r = await api('/api/publish', { method: 'POST' });
+      $('#publog').innerHTML = `<div class="log">${esc(r.log)}</div>`;
+      toast(r.purged ? '发布成功，缓存已清除' : '发布成功（未配置清缓存）', 'ok');
+    } catch (e) {
+      /* 失败时也要把日志打出来 —— 构建失败的原因（哪一行报错、产物缺什么）
+         全在日志里，只弹一个「构建失败」是没法排查的。 */
+      const log = e.body && e.body.log;
+      $('#publog').innerHTML = log
+        ? `<div class="log">${esc(log)}</div>`
+        : `<div class="log">${esc(e.message)}</div>`;
+      toast('发布失败：' + e.message, 'err');
+    } finally { b.disabled = false; b.textContent = '开始发布'; }
+  };
+}
+
+/* ═══════════════ 列表 ═══════════════ */
+async function viewList(c) {
+  const all = await api('/api/entries');
+  STATE.entries = all;
+  const list = all[c] || [];
+  // 独立页面（pages）没有通配路由：新增 .md 不会自动变成页面。
+  // 所以这里只允许编辑既有页面，不给"新建"按钮 —— 免得建出一个永远不出现的文件。
+  const isPage = c === 'pages';
+  $('#view').innerHTML = `
+    <h2 class="page">${COLL[c]}</h2>
+    <div class="hint">
+      共 ${list.length} 项 · 内容保存在 src/content/${c}/
+      ${isPage ? '<br>独立页面的路由写死在 src/pages/ 里（目前只有 about），新增页面需要改源码' : ''}
+    </div>
+    ${isPage ? '' : '<button class="btn" id="new">+ 新建</button>'}
+    <div style="margin-top:16px">
+      ${list.map(e => `
+        <div class="card">
+          <h3>${esc(e.data.title || e.id)}</h3>
+          <div class="meta">${esc(e.data.date || '')} · ${e.id}.md · ${e.size} 字 ${e.data.draft ? '· <span style="color:var(--err)">草稿</span>' : ''}</div>
+          <div class="actions">
+            <button class="btn sm g" data-edit="${esc(e.id)}">编辑</button>
+            <button class="btn sm danger" data-del="${esc(e.id)}">删除</button>
+          </div>
+        </div>`).join('') || '<div class="hint">还没有内容</div>'}
+    </div>`;
+  const newBtn = $('#new');
+  if (newBtn) newBtn.onclick = async () => {
+    const id = prompt('文件名（英文/数字/短横线，不含 .md）\n一律小写 —— 文件名就是网址\n例：p1601 → 网址 /solutions/p1601/', 'new-' + Date.now());
+    if (!id) return;
+    STATE.view = c + ':' + id;
+    // 有模板就套模板 —— 题解的结构是固定的，不必每次手敲骨架
+    let tpl = { exists: false, data: {}, body: '' };
+    try {
+      tpl = await api('/api/template?c=' + encodeURIComponent(c));
+    } catch (e) {
+      /* 没有模板也能正常新建 */
+    }
+    editor(c, id, tpl.data || {}, tpl.body || '', tpl.exists);
+  };
+
+  $('#view').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEntry(c, b.dataset.edit));
+  $('#view').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('确定删除 ' + b.dataset.del + '.md ？')) return;
+    await api('/api/entry?c=' + c + '&id=' + encodeURIComponent(b.dataset.del), { method: 'DELETE' });
+    toast('已删除', 'ok'); viewList(c);
+  });
+  document.querySelectorAll('aside button[data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === c));
+}
+
+async function openEntry(c, id) {
+  const e = await api('/api/entry?c=' + c + '&id=' + encodeURIComponent(id));
+  editor(c, id, e.data, e.body);
+}
+
+/* ═══════════════ 编辑器 ═══════════════ */
+function editor(c, id, data, body, fromTemplate = false) {
+  const isPage = c === 'pages';
+  const isSolutions = c === 'solutions';
+  const isPost = c === 'posts';
+  const tags = Array.isArray(data.tags) ? data.tags : [];
+  const specs = Array.isArray(data.specs) ? data.specs : [];
+
+  $('#view').innerHTML = `
+    <h2 class="page">${isPage ? '编辑页面' : (data.title ? '编辑' : '新建')} · ${esc(id)}.md</h2>
+    <div class="hint">文件路径：src/content/${c}/${esc(id)}.md</div>
+
+    <fieldset><legend>基础信息</legend>
+      <label class="f"><span>标题</span><input type="text" id="f_title" value="${esc(data.title || '')}"></label>
+      <div class="grid">
+        <label class="f"><span>日期</span><input type="date" id="f_date" value="${esc(data.date || new Date().toISOString().slice(0,10))}"></label>
+        <label class="f"><span>更新于（可空）</span><input type="date" id="f_updated" value="${esc(data.updated || '')}"></label>
+      </div>
+      <label class="f"><span>摘要（显示在列表卡片上）</span><textarea id="f_summary" style="min-height:70px">${esc(data.summary || '')}</textarea></label>
+      <label class="f"><span>标签（逗号分隔）</span><input type="text" id="f_tags" value="${esc(tags.join(', '))}"></label>
+      ${isSolutions ? `
+        <div class="grid">
+          <label class="f"><span>平台</span>
+            <select id="f_platform">
+              ${SOL_PLATFORMS.map(([k, label]) =>
+                `<option value="${k}" ${(data.platform || 'luogu') === k ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>
+          </label>
+          <label class="f"><span>题号（如 P10449 / 78 / NC226282）</span><input type="text" id="f_problem" value="${esc(data.problem || '')}"></label>
+          <label class="f"><span>难度（如 普及- / 中等 / 入门）</span><input type="text" id="f_difficulty" value="${esc(data.difficulty || '')}"></label>
+        </div>
+        <label class="f"><span>原题链接（留空则自动生成）</span>
+          <input type="url" id="f_link" placeholder="留空即可，力扣除外" value="${esc(data.link || '')}"></label>
+        <div class="hint" style="margin:-8px 0 14px">
+          题解页会显示一个「查看原题 ↗」按钮，指向这里。<br>
+          <b>洛谷</b>与<b>牛客</b>留空就行 —— 会按「平台 + 题号」拼出来（<code>P10449</code> →
+          <code>https://www.luogu.com.cn/problem/P10449</code>，<code>NC226282</code> →
+          <code>https://ac.nowcoder.com/acm/problem/226282</code>）。<br>
+          <b>力扣必须手填</b>：它的网址含英文 slug（<code>/problems/subsets/</code>），从题号 78 拼不出来。
+          留空保存的话<b>构建会直接失败</b>，这是刻意设计 —— 比页面上悄悄少一个按钮好。
+        </div>` : ''}
+      ${isPage ? `
+        <label class="f"><span>副标题（如 05 / About）</span><input type="text" id="f_sub" value="${esc(data.sub || '')}"></label>
+        <label class="f"><span>右上角标签</span><input type="text" id="f_hudLabel" value="${esc(data.hudLabel || '')}"></label>
+        <label class="f"><span>开场文字</span><textarea id="f_lede" style="min-height:70px">${esc(data.lede || '')}</textarea></label>` : ''}
+      <label class="f" style="margin-bottom:0">
+        <span>状态</span>
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:13px;color:var(--fg)">
+          <input type="checkbox" id="f_draft" ${data.draft ? 'checked' : ''} style="width:auto"> 存为草稿（不在站点显示）
+        </label>
+      </label>
+    </fieldset>
+
+    ${isPost ? `
+      <fieldset><legend>影像（相册）</legend>
+        <div class="hint" style="margin:0 0 12px">
+          填了「场景」这一列，这篇就是<b>相册</b>（一次行程）；全空则为普通文字文章。<br>
+          图片放在 <code>src/assets/photos/${esc(id)}/</code>，按 <code>01-场景名</code> 成组：
+          <b>照片</b> / <b>插画</b> / <b>票根</b> 三个槽各一个文件；换图就直接点那个槽上传，会自动覆盖旧文件。
+        </div>
+        <label class="f"><span>拍摄地点（如 济南 · 大明湖）</span><input type="text" id="f_location" value="${esc(data.location || '')}"></label>
+        <div id="album" data-album-dir="${esc(id)}"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn sm g" id="al-add" type="button">+ 加一个场景</button>
+          <button class="btn sm g" id="al-rescan" type="button">按文件名重新匹配</button>
+        </div>
+      </fieldset>` : ''}
+
+    ${isPage ? `
+      <fieldset><legend>规格数据条（关于页顶部）</legend>
+        <div id="specs">${specs.map((s, i) => `
+          <div class="item">
+            <button class="btn sm danger del" data-del-spec="${i}">×</button>
+            <div class="grid">
+              <label class="f"><span>键</span><input type="text" data-spec="${i}" data-k="k" value="${esc(s.k || '')}"></label>
+              <label class="f"><span>值</span><input type="text" data-spec="${i}" data-k="v" value="${esc(s.v || '')}"></label>
+            </div>
+            <label class="f" style="margin:0"><span>说明（小字）</span><input type="text" data-spec="${i}" data-k="s" value="${esc(s.s || '')}"></label>
+          </div>`).join('')}</div>
+        <button class="btn sm g" id="add-spec">+ 添加一项</button>
+      </fieldset>` : ''}
+
+    <fieldset><legend>正文（Markdown）</legend>
+      <div class="hint" style="margin:0 0 10px">
+        截图直接 <b>Ctrl+V</b> 粘进正文，或把图片文件<b>拖进正文</b> —— 会自动压缩上传并插入图片语法。<br>
+        标题由上面的「标题」字段生成，<b>正文不要再写 <code># 一级标题</code></b>（会叠出两个大标题），正文从 <code>##</code> 起。<br>
+        <b>段落之间要空一行</b>，否则会被并成同一段；<code>#</code> 后面<b>必须有空格</b>（<code>##济南</code> 不认，要写 <code>## 济南</code>）。
+        ${fromTemplate ? `<br>已套用模板 <code>admin/templates/${esc(c)}.md</code>：斜体提示是给你看的，写完删掉即可；模板默认 <b>草稿</b>，要发布记得取消勾选。` : ''}
+      </div>
+      <div class="editor">
+        <textarea class="md" id="f_body" spellcheck="false">${esc(body)}</textarea>
+        <div class="preview" id="preview"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="save">保存</button>
+        <button class="btn g" id="back">返回列表</button>
+        <button class="btn sm g" id="tpl">插入模板</button>
+        <span class="hint" style="margin:0" id="stat"></span>
+      </div>
+    </fieldset>`;
+
+  const bodyEl = $('#f_body');
+  const prev = $('#preview');
+  let timer;
+  function updatePreview() {
+    try {
+      prev.innerHTML = marked.parse(bodyEl.value || '');
+    } catch (e) { prev.textContent = '预览失败: ' + e.message; }
+    $('#stat').textContent = bodyEl.value.length + ' 字符';
+  }
+  bodyEl.oninput = () => { clearTimeout(timer); timer = setTimeout(updatePreview, 220); };
+  updatePreview();
+
+  // 图片：截图粘贴 / 文件拖拽 → 自动压缩上传 → 在光标处插入 Markdown
+  function insertAt(text, at) {
+    const v = bodyEl.value;
+    const pos = at ?? bodyEl.selectionStart ?? v.length;
+    bodyEl.value = v.slice(0, pos) + text + v.slice(pos);
+    bodyEl.selectionStart = bodyEl.selectionEnd = pos + text.length;
+    updatePreview();
+    bodyEl.focus();
+  }
+  async function uploadAndInsert(file, at) {
+    if (!file || !String(file.type || '').startsWith('image/')) return false;
+    $('#stat').textContent = '图片上传中…';
+    try {
+      const blob = await compress(file);
+      const base = file.name.replace(/\.[^.]+$/, '') || 'image';
+      const fd = new FormData();
+      fd.append('file', blob, base + '.jpg');
+      const r = await api('/api/upload', { method: 'POST', body: fd });
+      insertAt(`![${base}](${r.url})`, at);
+      toast(`已插入图片 ${(r.size / 1024).toFixed(0)}KB`, 'ok');
+      return true;
+    } catch (e) {
+      toast('图片上传失败：' + e.message, 'err');
+      return false;
+    }
+  }
+  bodyEl.addEventListener('paste', async (e) => {
+    const files = [...(e.clipboardData?.items || [])]
+      .filter((i) => i.kind === 'file' && String(i.type || '').startsWith('image/'))
+      .map((i) => i.getAsFile())
+      .filter(Boolean);
+    if (!files.length) return;   // 纯文本粘贴走浏览器默认行为
+    e.preventDefault();
+    let at = bodyEl.selectionStart;
+    for (const f of files) if (await uploadAndInsert(f, at)) at = bodyEl.selectionEnd;
+  });
+  bodyEl.addEventListener('dragover', (e) => e.preventDefault());
+  bodyEl.addEventListener('drop', async (e) => {
+    const files = [...(e.dataTransfer?.files || [])];
+    if (!files.length) return;
+    e.preventDefault();
+    let at = bodyEl.selectionStart;
+    for (const f of files) if (await uploadAndInsert(f, at)) at = bodyEl.selectionEnd;
+  });
+
+  // 插入模板：正文空着就直接铺满，已有内容则问一句再追加到末尾
+  $('#tpl').onclick = async () => {
+    let tpl;
+    try {
+      tpl = await api('/api/template?c=' + encodeURIComponent(c));
+    } catch (e) {
+      return toast('读取模板失败：' + e.message, 'err');
+    }
+    if (!tpl.exists) return toast(`没有模板文件：admin/templates/${c}.md`, 'err');
+    const empty = !bodyEl.value.trim();
+    if (!empty && !confirm('正文已有内容，模板会追加到末尾。继续？')) return;
+    const at = empty ? 0 : bodyEl.value.length;
+    insertAt((empty ? '' : '\n\n') + tpl.body.trim() + '\n', at);
+    toast('已插入模板', 'ok');
+  };
+
+  // 规格数据条：增删后就地重渲染（此前这两个按钮只是摆设，点了没反应）
+  const currentSpecs = () => {
+    const out = [];
+    document.querySelectorAll('[data-spec]').forEach((el) => {
+      const i = Number(el.dataset.spec);
+      out[i] = out[i] || {};
+      out[i][el.dataset.k] = el.value;
+    });
+    return out.filter((s) => s && Object.values(s).some((v) => String(v ?? '').trim()));
+  };
+  const rerenderSpecs = (mutate) => {
+    const data = collectEditor(c, id).data;
+    const specs2 = currentSpecs();
+    mutate(specs2);
+    editor(c, id, { ...data, specs: specs2 }, bodyEl.value);
+  };
+  if ($('#add-spec')) $('#add-spec').onclick = () => rerenderSpecs((s) => s.push({ k: '', v: '', s: '' }));
+  document.querySelectorAll('[data-del-spec]').forEach((b) => {
+    b.onclick = () => rerenderSpecs((s) => s.splice(Number(b.dataset.delSpec), 1));
+  });
+
+  /* 影像：相册素材管理（列磁盘文件、三个槽上传、保存时写 frontmatter） */
+  if (isPost) albumInit(id, data);
+
+  $('#save').onclick = async () => {
+    const d = collectEditor(c, id);
+    if (!d.id) return;
+    /* 题解的原题链接：洛谷/牛客能按题号推导，力扣和其他平台必须手填。
+       这里先拦一次，否则要等到「发布」时构建报错才知道 —— 那时的报错虽然清楚，
+       但保存这一步就把问题说清楚更省事。真正的强制在 content.config.ts 的 schema。 */
+    if (c === 'solutions') {
+      const pf = d.data.platform;
+      const link = d.data.link || '';
+      const problem = d.data.problem || '';
+      const derivable = (pf === 'luogu' || pf === 'nowcoder') && /\d/.test(problem);
+      if (!link && !derivable) {
+        toast(
+          pf === 'leetcode'
+            ? '力扣题解必须填「原题链接」（力扣网址含英文 slug，题号拼不出来）'
+            : '这个平台的题解推导不出原题链接 —— 请填「原题链接」，或把题号写成带数字的形式',
+          'err'
+        );
+        return;
+      }
+    }
+    try {
+      await api('/api/entry', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ c, id: d.id, data: d.data, body: d.body })
+      });
+      toast('已保存。记得点「发布」才会生效。', 'ok');
+    } catch (e) { toast('保存失败：' + e.message, 'err'); }
+  };
+  $('#back').onclick = () => { STATE.view = c; render(); };
+  document.querySelectorAll('aside button[data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === c));
+}
+
+function collectEditor(c, id) {
+  const val = (sel) => { const e = $(sel); return e ? e.value.trim() : ''; };
+  const tags = val('#f_tags') ? val('#f_tags').split(/[,，]/).map(s => s.trim()).filter(Boolean) : [];
+  const data = {
+    title: val('#f_title'),
+    date: val('#f_date') || new Date().toISOString().slice(0, 10),
+    tags,
+  };
+  if (val('#f_updated')) data.updated = val('#f_updated');
+  if (val('#f_summary')) data.summary = val('#f_summary');
+  if (c === 'solutions') {
+    const pf = $('#f_platform');
+    data.platform = pf ? pf.value : 'luogu';
+    if (val('#f_problem')) data.problem = val('#f_problem');
+    if (val('#f_difficulty')) data.difficulty = val('#f_difficulty');
+    /* 原题链接：留空就不写这个键 —— 构建期会按平台推导（洛谷/牛客）。
+       力扣留空会在构建时报错，这正是我们想要的反馈。 */
+    if (val('#f_link')) data.link = val('#f_link');
+  }
+  if (c === 'pages') {
+    if (val('#f_sub')) data.sub = val('#f_sub');
+    if (val('#f_hudLabel')) data.hudLabel = val('#f_hudLabel');
+    if (val('#f_lede')) data.lede = val('#f_lede');
+    const specs = [];
+    document.querySelectorAll('[data-spec]').forEach(el => {
+      const i = Number(el.dataset.spec), k = el.dataset.k;
+      specs[i] = specs[i] || {};
+      specs[i][k] = el.value.trim();
+    });
+    const clean = specs.filter(s => s && s.k);
+    if (clean.length) data.specs = clean;
+  }
+  if ($('#f_draft')?.checked) data.draft = true;
+  // 相册：把「场景 + 三个槽」翻译成 photos 数组（只有这个页面有 #album）
+  if (c === 'posts') return { id, data: albumCollect(data), body: $('#f_body')?.value || '' };
+  return { id, data, body: $('#f_body')?.value || '' };
+}
+
+/* ═══════════════ 影像：相册素材管理 ═══════════════
+
+   文件名约定（服务端按同一套校验）：
+     01-boat.jpg        照片
+     01-boat-ink.jpg    插画
+     01-boat-card.webp  票根
+   后台的职责就是把「场景名 + 三个槽」翻译成这套文件名，
+   并在保存时写出 frontmatter 的 photos 数组 —— 你不用自己想文件名。 */
+
+let ALBUM = { dir: '', rows: [], meta: null };
+
+async function albumInit(id, data) {
+  ALBUM = { dir: id, rows: [], meta: data };
+  if (!$('#album')) return;
+  $('#album').innerHTML = '<div class="hint">读取图片…</div>';
+  await albumScan(data);
+  const add = $('#al-add');
+  if (add) add.onclick = () => albumAddRow();
+  const rescan = $('#al-rescan');
+  if (rescan) rescan.onclick = () => albumScan(null);
+}
+
+const ROLE_LABEL = { photo: '照片', ink: '插画', card: '票根' };
+const assetRel = (dir, name) => `../../assets/photos/${dir}/${name}`;
+
+/** 列磁盘文件 → 按 <nn>-<key> 分组 → 合并 md 里的文案 */
+async function albumScan(data) {
+  let files = [];
+  try {
+    const r = await api('/api/assets?album=' + encodeURIComponent(ALBUM.dir));
+    files = r.files || [];
+  } catch (e) {
+    toast('读取相册失败：' + e.message, 'err');
+  }
+  if (data) ALBUM.meta = data;
+
+  const metaByBase = {};
+  for (const p of (ALBUM.meta && ALBUM.meta.photos) || []) {
+    const m = { title: p.title || '', alt: p.alt || '', caption: p.caption || '' };
+    for (const role of ['src', 'ink', 'card']) {
+      if (!p[role]) continue;
+      const base = String(p[role]).split('/').pop().replace(/\.[^.]+$/, '');
+      metaByBase[base] = m;
+    }
+  }
+
+  const byN = {};
+  for (const f of files) {
+    if (!f.n) continue;
+    if (!byN[f.n]) byN[f.n] = { n: f.n, key: f.key };
+    byN[f.n][f.role] = f;
+  }
+  ALBUM.rows = Object.keys(byN).sort().map((n) => {
+    const r = byN[n];
+    const meta = metaByBase[`${r.n}-${r.key}`] || {};
+    return { n: r.n, key: r.key, photo: r.photo, ink: r.ink, card: r.card, ...meta };
+  });
+  albumRender();
+}
+
+function albumRender() {
+  const box = $('#album');
+  if (!box) return;
+  const rows = ALBUM.rows;
+
+  const ticketRel = (ALBUM.meta && ALBUM.meta.ticket) || '';
+  const ticketName = String(ticketRel).split('/').pop();
+  const cards = rows.filter((r) => r.card);
+
+  const slot = (row, role) => {
+    const f = row[role];
+    const base = `${row.n}-${row.key}${role === 'photo' ? '' : '-' + role}`;
+    if (!f) {
+      return `<label class="al-slot al-slot-empty">
+        <input type="file" accept="image/*" hidden data-up="${role}">
+        <span>+ ${ROLE_LABEL[role]}</span>
+      </label>`;
+    }
+    const dim = f.dims ? `${f.dims.width}×${f.dims.height}` : '';
+    return `<div class="al-slot al-slot-full">
+      <img src="${esc(f.url)}" alt="" loading="lazy">
+      <div class="al-slot-ops">
+        <label class="btn sm g">换<input type="file" accept="image/*" hidden data-up="${role}"></label>
+        <button class="btn sm danger" type="button" data-rm="${role}">删</button>
+      </div>
+      <div class="al-slot-info">${esc(f.name)}<br>${Math.round(f.size / 1024)}KB ${dim}</div>
+      <input type="hidden" data-base="${esc(base)}">
+    </div>`;
+  };
+
+  box.innerHTML = `
+    ${cards.length ? `
+      <div class="al-ticket">
+        <span class="al-ticket-label">相册门票（详情页顶部的头图）</span>
+        <select id="al-ticket">
+          <option value="">（不用门票）</option>
+          ${cards.map((r) => `<option value="${esc(r.card.name)}" ${r.card.name === ticketName ? 'selected' : ''}>
+            ${esc(r.n)} · ${esc(r.title || r.key)}
+          </option>`).join('')}
+        </select>
+      </div>` : ''}
+    ${rows.length ? rows.map((row) => `
+      <div class="al-row" data-n="${row.n}">
+        <div class="al-row-head">
+          <b>${row.n}</b>
+          <input type="text" data-k="key" value="${esc(row.key)}" placeholder="场景名（英文，如 boat）">
+          <button class="btn sm danger" type="button" data-del-row>删除这一组</button>
+        </div>
+        <div class="al-slots">${slot(row, 'photo')}${slot(row, 'ink')}${slot(row, 'card')}</div>
+        <div class="grid">
+          <label class="f"><span>场景名（中文，显示在卡片上）</span><input type="text" data-k="title" value="${esc(row.title || '')}"></label>
+          <label class="f"><span>无障碍描述 alt</span><input type="text" data-k="alt" value="${esc(row.alt || '')}"></label>
+        </div>
+        <label class="f" style="margin:0"><span>一句说明（详情页图下）</span><input type="text" data-k="caption" value="${esc(row.caption || '')}"></label>
+      </div>`).join('') : '<div class="hint">这个相册还没有图片 —— 点「+ 加一个场景」，再把照片拖/选进三个槽。</div>'}`;
+
+  // 场景名 / 文案：只更新状态，不重绘（重绘会让输入框失焦）
+  box.querySelectorAll('.al-row').forEach((el) => {
+    const row = ALBUM.rows.find((r) => r.n === el.dataset.n);
+    if (!row) return;
+    el.querySelectorAll('[data-k]').forEach((inp) => {
+      inp.oninput = () => { row[inp.dataset.k] = inp.value.trim(); };
+    });
+    const keyInp = el.querySelector('[data-k="key"]');
+    if (keyInp) keyInp.onchange = () => {
+      const old = row.key;
+      const next = String(keyInp.value || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+      if (!next || next === old) { keyInp.value = row.key; return; }
+      // 改了场景名就等于改名：把磁盘上的文件一起改名，否则约定就断了
+      row.key = next;
+      albumRenameRow(row, old).then(() => albumRender());
+    };
+    el.querySelectorAll('[data-up]').forEach((inp) => {
+      inp.onchange = () => {
+        const file = inp.files && inp.files[0];
+        if (file) albumUpload(row, inp.dataset.up, file);
+        inp.value = '';
+      };
+    });
+    el.querySelectorAll('[data-rm]').forEach((b) => {
+      b.onclick = async () => {
+        const role = b.dataset.rm;
+        const f = row[role];
+        if (!f || !confirm(`删除 ${f.name} ？`)) return;
+        try {
+          await api('/api/asset?album=' + encodeURIComponent(ALBUM.dir) + '&file=' + encodeURIComponent(f.name), { method: 'DELETE' });
+          row[role] = null;
+          albumRender();
+        } catch (e) { toast('删除失败：' + e.message, 'err'); }
+      };
+    });
+    const del = el.querySelector('[data-del-row]');
+    if (del) del.onclick = () => {
+      if (!confirm(`把第 ${row.n} 组从相册里移除？（磁盘上的文件会保留）`)) return;
+      ALBUM.rows = ALBUM.rows.filter((r) => r !== row);
+      albumRender();
+    };
+  });
+
+  const sel = $('#al-ticket');
+  if (sel) sel.onchange = () => {
+    ALBUM.meta = { ...(ALBUM.meta || {}), ticket: sel.value ? assetRel(ALBUM.dir, sel.value) : '' };
+  };
+}
+
+/** 改场景名 = 把该组的文件按新名字重传一遍（服务端会删掉同名的旧文件） */
+async function albumRenameRow(row, oldKey) {
+  for (const role of ['photo', 'ink', 'card']) {
+    const f = row[role];
+    if (!f) continue;
+    const base = `${row.n}-${row.key}${role === 'photo' ? '' : '-' + role}`;
+    try {
+      const blob = await (await fetch(f.url, { credentials: 'same-origin' })).blob();
+      const fd = new FormData();
+      fd.append('album', ALBUM.dir);
+      fd.append('name', base);
+      fd.append('file', new File([blob], base + '.' + f.ext, { type: blob.type }));
+      const r = await api('/api/asset', { method: 'POST', body: fd });
+      row[role] = { ...f, name: r.name, base, url: r.url, size: r.size, dims: r.dims };
+    } catch (e) {
+      toast(`改名失败（${oldKey} → ${row.key}）：` + e.message, 'err');
+    }
+  }
+}
+
+async function albumUpload(row, role, file) {
+  const base = `${row.n}-${row.key}${role === 'photo' ? '' : '-' + role}`;
+  const fd = new FormData();
+  fd.append('album', ALBUM.dir);
+  fd.append('name', base);
+  fd.append('file', file);
+  $('#stat') && ($('#stat').textContent = '上传中…');
+  try {
+    const r = await api('/api/asset', { method: 'POST', body: fd });
+    row[role] = { name: r.name, base, role, ext: String(r.name).split('.').pop(), size: r.size, dims: r.dims, url: r.url };
+    albumRender();
+    toast(`已上传 ${r.name}（${Math.round(r.size / 1024)}KB）`, 'ok');
+  } catch (e) {
+    toast('上传失败：' + e.message, 'err');
+  }
+}
+
+function albumAddRow() {
+  const used = ALBUM.rows.map((r) => Number(r.n)).filter((n) => !Number.isNaN(n));
+  const next = String((used.length ? Math.max(...used) : 0) + 1).padStart(2, '0');
+  const key = (prompt('这一组（场景）的英文名，用于文件名，如 boat / gate:', 'scene-' + next) || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  if (!key) return;
+  ALBUM.rows.push({ n: next, key, photo: null, ink: null, card: null, title: '', alt: '', caption: '' });
+  albumRender();
+}
+
+/** 保存时把行翻译成 frontmatter 的 photos 数组（只收有照片的组） */
+function albumCollect(data) {
+  if (!$('#album')) return data;
+  const rows = ALBUM.rows.filter((r) => r.photo);
+  if (!rows.length) return data;
+  const loc = $('#f_location') ? $('#f_location').value.trim() : '';
+  if (loc) data.location = loc;
+  const ticket = ALBUM.meta && ALBUM.meta.ticket;
+  if (ticket) data.ticket = ticket.startsWith('../../') ? ticket : assetRel(ALBUM.dir, String(ticket).split('/').pop());
+  data.photos = rows.map((r) => {
+    const p = {
+      src: assetRel(ALBUM.dir, r.photo.name),
+      title: r.title || r.key,
+      alt: r.alt || r.title || r.key,
+    };
+    if (r.ink) p.ink = assetRel(ALBUM.dir, r.ink.name);
+    if (r.card) p.card = assetRel(ALBUM.dir, r.card.name);
+    if (r.caption) p.caption = r.caption;
+    return p;
+  });
+  return data;
+}
+
+/* ═══════════════ 站点文案（白名单表单） ═══════════════
+
+   这里**只列允许修改的字段**，且只有两类：纯文案、动效开关。
+   导航链接、页脚链接、分类集合等结构性字段（改错了会让导航指向 404）不在这里，
+   服务端也会拒绝白名单之外的路径 —— 所以就算有人直接调 API 也改不坏。 */
+
+const SETTINGS_FORM_FIXED = [
+  {
+    legend: '品牌与首屏',
+    fields: [
+      ['brand', '品牌名', 'text'],
+      ['brandSub', '品牌副标', 'text'],
+      ['description', '站点描述（搜索引擎与分享卡片用）', 'textarea'],
+      ['uptimeFrom', '上线日期（YYYY-MM-DD，用来算运行天数）', 'text'],
+      ['hero.eyebrow', '首屏小字', 'text'],
+      ['hero.titleTop', '主标题第一行', 'text'],
+      ['hero.titleHighlight', '主标题高亮词', 'text'],
+      ['hero.lede', '首屏引言', 'textarea'],
+      ['hero.btnPrimary.text', '主按钮文字（链接锁死为 /solutions/）', 'text'],
+      ['hero.btnGhost.text', '次按钮文字（链接锁死为 /about/）', 'text'],
+    ],
+  },
+];
+
+function settingsFormSpec(s) {
+  const groups = JSON.parse(JSON.stringify(SETTINGS_FORM_FIXED));
+
+  for (const key of Object.keys(s.sections || {})) {
+    groups.push({
+      legend: `首页区块 / 列表页 · ${key}`,
+      fields: [
+        [`sections.${key}.homeTitle`, '首页区块标题', 'text'],
+        [`sections.${key}.homeSub`, '首页区块小标题（编号必须与导航一致）', 'text'],
+        [`sections.${key}.listTitle`, '列表页标题', 'text'],
+        [`sections.${key}.listSub`, '列表页小标题', 'text'],
+        [`sections.${key}.lede`, '引导文字', 'textarea'],
+        [`sections.${key}.empty`, '空状态文案', 'text'],
+        [`sections.${key}.moreLink`, '「全部」链接文字', 'text'],
+        [`sections.${key}.cardKind`, '卡片左上角标签', 'text'],
+      ],
+    });
+  }
+
+  const statFields = [];
+  for (const key of Object.keys(s.stats || {})) {
+    statFields.push([`stats.${key}.label`, `${key} 标签`, 'text']);
+    statFields.push([`stats.${key}.unit`, `${key} 单位`, 'text']);
+  }
+  groups.push({ legend: '首屏统计数字的单位与标签', fields: statFields });
+
+  groups.push({
+    legend: '文章页 / 404 / 页脚',
+    fields: [
+      ['entry.updatedPrefix', '"更新于"前缀', 'text'],
+      ['entry.tagsLabel', '标签区小标题', 'text'],
+      ['entry.backHome', '返回首页文字', 'text'],
+      ['entry.itemSuffix', '列表页计数后缀（如 ITEMS）', 'text'],
+      ['notFound.eyebrow', '404 小字', 'text'],
+      ['notFound.lede', '404 说明', 'textarea'],
+      ['notFound.btnHome', '404 主按钮文字', 'text'],
+      ['notFound.btnPosts', '404 次按钮文字', 'text'],
+      ['footer.note', '页脚说明（链接锁死）', 'textarea'],
+      ['footer.builtWith', '页脚署名行', 'text'],
+    ],
+  });
+
+  groups.push({
+    legend: '关于页',
+    fields: [
+      ['about.title', '标题', 'text'],
+      ['about.sub', '副标题（如 05 / About）', 'text'],
+      ['about.hudLabel', '右上角标签', 'text'],
+      ['about.contactTitle', '联系方式区标题', 'text'],
+    ],
+  });
+
+  const effectFields = Object.keys(s.effects || {})
+    .filter((k) => !k.startsWith('_'))
+    .map((k) => [`effects.${k}`, k, 'bool']);
+  groups.push({ legend: '动效开关（关掉可省电 / 减少炫技）', fields: effectFields });
+
+  return groups.filter((g) => g.fields.length);
+}
+
+async function viewSettings() {
+  try {
+    STATE.settings = await api('/api/settings');
+  } catch (e) {
+    return toast('读取站点文案失败：' + e.message, 'err');
+  }
+  drawSettings();
+}
+
+function drawSettings() {
+  const s = STATE.settings;
+  const groups = settingsFormSpec(s);
+
+  const fieldHtml = ([path, label, type]) => {
+    const v = getByPath(s, path);
+    if (type === 'bool') {
+      return `<label class="f"><span style="text-transform:none;letter-spacing:0;font-size:12px">
+        <input type="checkbox" data-p="${path}" data-t="b" ${v ? 'checked' : ''} style="width:auto;margin-right:8px">
+        ${esc(label)}</span></label>`;
+    }
+    if (type === 'textarea') {
+      return `<label class="f"><span>${esc(label)}</span><textarea data-p="${path}" data-t="s" style="min-height:70px">${esc(v ?? '')}</textarea></label>`;
+    }
+    return `<label class="f"><span>${esc(label)}</span><input type="text" data-p="${path}" data-t="s" value="${esc(v ?? '')}"></label>`;
+  };
+
+  $('#view').innerHTML = `
+    <h2 class="page">站点文案</h2>
+    <div class="hint">
+      文件 src/data/site.json · 保存后自动备份上一版为 site.json.bak<br>
+      导航结构、页脚链接、分类集合<b>不在这里</b>（改错会让导航指向不存在的页面）—— 需要改就改源码后跑 deploy.mjs。
+    </div>
+    ${groups.map((g) => `<fieldset><legend>${esc(g.legend)}</legend>${g.fields.map(fieldHtml).join('')}</fieldset>`).join('')}
+    <div class="row">
+      <button class="btn" id="s-save">保存文案</button>
+      <button class="btn g" id="s-reset">放弃修改</button>
+    </div>`;
+
+  $('#s-save').onclick = async () => {
+    const patch = {};
+    document.querySelectorAll('[data-p]').forEach((el) => {
+      patch[el.dataset.p] = el.dataset.t === 'b' ? el.checked : el.value;
+    });
+    try {
+      const r = await api('/api/settings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      toast(`已保存 ${r.changed.length} 处改动，旧版备份在 ${r.backup}。记得点「发布」。`, 'ok');
+      STATE.settings = await api('/api/settings');
+      drawSettings();
+    } catch (e) {
+      toast('保存失败：' + e.message, 'err');
+    }
+  };
+  $('#s-reset').onclick = () => viewSettings();
+}
+
+function getByPath(obj, p) {
+  return p.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
+}
+
+/* ═══════════════ 工具：图片压缩（编辑器粘贴/拖拽上传用） ═══════════════ */
+/** 客户端压缩：最长边 1600px，输出 JPEG */
+function compress(file, maxSide = 1600, quality = 0.86) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/') || file.size < 200 * 1024) return resolve(file);
+    const img = new Image();
+    img.onload = () => {
+      let { width: w, height: h } = img;
+      const s = Math.min(1, maxSide / Math.max(w, h));
+      w = Math.round(w * s); h = Math.round(h * s);
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      cv.toBlob(b => b ? resolve(b) : reject(new Error('压缩失败')), 'image/jpeg', quality);
+    };
+    img.onerror = () => resolve(file);
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ═══════════════ 密码 ═══════════════ */
+function viewPassword() {
+  $('#view').innerHTML = `
+    <h2 class="page">修改密码</h2>
+    <div class="hint">密码以 SHA-256 哈希存放在 .admin.json</div>
+    <fieldset><legend>新密码</legend>
+      <label class="f"><span>新密码（至少 6 位）</span><input type="password" id="np1"></label>
+      <label class="f"><span>确认</span><input type="password" id="np2"></label>
+      <button class="btn" id="sp">保存</button>
+    </fieldset>`;
+  $('#sp').onclick = async () => {
+    const a = $('#np1').value, b = $('#np2').value;
+    if (a !== b) return toast('两次输入不一致', 'err');
+    try {
+      await api('/api/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: a }) });
+      toast('密码已更新', 'ok');
+      $('#np1').value = $('#np2').value = '';
+    } catch (e) { toast(e.message, 'err'); }
+  };
+}
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+# 1ov3.me — robots.txt
+#
+# 目的：**不被搜索引擎收录**（站点仍然可被知道网址的人打开）。
+#
+# 关键点：这里刻意**不写 `Disallow: /`**。
+#   noindex 必须被爬虫**读到**才生效；如果整站 Disallow，爬虫根本取不到页面，
+#   页面上的 noindex 也就无从生效 —— 结果反而是：一旦有外链指向本站，
+#   搜索结果里可能留下一条"没有摘要的裸链接"。让爬虫进来读到 noindex，
+#   它才会把 URL 从索引里丢掉。这是"不被收录"唯一可靠的姿势。
+#
+#   拒收录的两道锁：
+#     ① 每个页面 <meta name="robots" content="noindex, nofollow, noarchive">
+#     ② Caddy 给所有响应加 X-Robots-Tag: noindex, nofollow, noarchive
+#
+# 另外：这里也**不声明 Sitemap**。sitemap-index.xml 仍然可以访问（自己看、
+#   或留作工具用），但在 robots.txt 里声明等于邀请爬虫来抓 —— 与本站目的相反。
+
+# ───── 对 noindex 支持不可靠、且会白耗家宽上行的爬虫：整站拒绝 ─────
+# （家里只有约 4MB/s 上行，被这些爬虫反复抓取是实打实的代价）
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ChatGPT-User
+Disallow: /
+
+User-agent: OAI-SearchBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Claude-Web
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: PerplexityBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: ImagesiftBot
+Disallow: /
+
+# ───── 其余爬虫：允许抓取，靠页面上的 noindex 拒收录 ─────
+# 图片与被删掉的开发探针页不必抓（图片是上行大头）
+
+User-agent: *
+Disallow: /uploads/
+Disallow: /dev/

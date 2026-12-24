@@ -1,0 +1,55 @@
+---
+/**
+ * 票根墙 —— 照片分享的卡片单元。
+ *
+ * 卡片直接用**设计好的票根成品图**（16:9 白卡 + 虚线边 + 英文标题），
+ * 不在 CSS 里重做版式：这样加新相册时不需要再去做一次设计。
+ * HUD 只负责补一行中文信息，不覆盖在画面上（白卡在黑底上本身就够亮）。
+ */
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Ticket {
+  href: string;
+  card: ImageMetadata;
+  alt: string;
+  title: string;
+  index: string;
+}
+
+interface Props {
+  tickets: Ticket[];
+  /** 首屏可视范围内才需要 eager。票根墙一般都在首屏之下，所以默认全部 lazy */
+  eagerCount?: number;
+  /** 小屏时一行几张（列表页传 true 走三列断点） */
+  compact?: boolean;
+}
+
+const { tickets, eagerCount = 0, compact = false } = Astro.props;
+---
+
+<ul class:list={['ticket-wall', compact && 'ticket-wall-sm']}>
+  {
+    tickets.map((t, i) => (
+      <li>
+        <a class="ticket" href={t.href}>
+          <span class="ticket-face">
+            <Image
+              src={t.card}
+              alt={t.alt}
+              widths={[360, 560, 780]}
+              sizes="(max-width: 700px) 46vw, 360px"
+              quality={72}
+              loading={i < eagerCount ? 'eager' : 'lazy'}
+              decoding="async"
+            />
+          </span>
+          <span class="ticket-hud">
+            <em>{t.index}</em>
+            <span>{t.title}</span>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>

@@ -1,0 +1,356 @@
+/* ═══════════════════════ 影像 / 相册 ═══════════════════════
+
+   素材是「暖白纸张 + 手绘」，站点是「纯黑机台 + 青绿数据线」。
+   这里不做互相迁就：把票根与照片当**实物**摆在黑底上，
+   HUD 只做展柜标签（细线、大写小字、编号），绝不覆盖在画面上。
+
+   这一层由 tailwind.css 以 layer(components) 引入 —— 与 global.css 同级，
+   于是 Tailwind 工具类仍然能覆盖这里的样式（verify-css-layers.mjs 会核对）。 */
+
+/* ── 票根墙：卡片直接用设计好的票根成品图 ── */
+.ticket-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 860px) {
+  .ticket-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ticket-wall-sm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.ticket {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+.ticket-face {
+  display: block;
+  overflow: hidden;
+  background: var(--paper);
+  /* 白卡在纯黑上留一圈极细的边，避免边缘发虚 */
+  box-shadow: 0 0 0 1px var(--hud-line);
+  transition: transform var(--t-slow) ease, box-shadow var(--t-slow) ease;
+}
+.ticket-face img { display: block; width: 100%; height: auto; }
+.ticket-hud {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--fg-mute);
+}
+.ticket-hud em { font-style: normal; color: var(--acc-text); }
+
+/* 悬停：抬起 + 票根微微翻起。只有真有指针的设备才动 */
+@media (any-hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ticket:hover .ticket-face {
+    transform: translateY(-4px) rotate(-.4deg);
+    box-shadow: 0 0 0 1px var(--acc), 0 10px 30px rgba(0, 0, 0, .5);
+  }
+  .ticket:hover .ticket-hud { color: var(--fg-dim); }
+}
+
+/* ── 列表页的相册分组 ── */
+.album-group { padding-top: var(--s6); }
+.album-group-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+  margin: 0;
+}
+.album-group-title a { color: inherit; text-decoration: none; }
+.album-group-title a:hover { color: var(--acc-text); }
+.album-group-lede {
+  color: var(--fg-dim);
+  max-width: 62ch;
+  margin: var(--s3) 0 var(--s5);
+}
+
+/* ── 相册页头部 ── */
+.album-head { padding-top: calc(var(--hud-top) + var(--s6)); }
+.album-eyebrow { margin-bottom: var(--s5); }
+.album-head-grid { display: grid; gap: var(--s6); align-items: start; }
+@media (min-width: 900px) {
+  .album-head-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s7); }
+}
+.album-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 1.05;
+  margin: 0 0 var(--s4);
+}
+.album-lede { color: var(--fg-dim); max-width: 52ch; margin: 0 0 var(--s4); }
+.album-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.album-ticket { margin: 0; }
+.album-ticket img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--hud-line);
+}
+.album-ticket figcaption { margin-top: 8px; }
+.album-spec { margin-top: var(--s7); }
+
+/* ── 大图浏览 ── */
+.viewer { padding-top: var(--s7); padding-bottom: var(--s7); }
+.viewer-stage {
+  position: relative;
+  background: var(--bg-alt);
+  border: var(--bw) solid var(--line);
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+/* 盒子贴合图片比例：照片在流内决定 canvas 大小，插画层 absolute 铺满同一个盒子。
+   之前照片写成 width:100% + max-height，竖图会被塞进横盒子、两侧留大片黑边。 */
+.viewer-canvas {
+  position: relative;
+  display: block;
+  max-width: 100%;
+}
+.viewer-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 78vh;
+  transition: opacity .6s ease;
+}
+/* 插画层叠在照片上，靠 opacity 交叉淡化 —— 不换 DOM、不动布局，切换几乎零成本 */
+.viewer-img-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .6s ease;
+}
+.viewer-stage[data-mode='ink'] .viewer-img-ink { opacity: 1; }
+.viewer-stage[data-mode='ink'] .viewer-img:not(.viewer-img-ink) { opacity: 0; }
+
+/* 切图时的加载提示：新图要走跨境链路（约 100KB/s），没有提示会被误认为"点了没反应" */
+.viewer-loading {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .16em;
+  padding: 4px 8px;
+  color: var(--on-overlay);
+  background: rgba(0, 0, 0, .62);
+  border: var(--bw) solid var(--hud-line);
+  animation: viewer-blink 1.2s ease-in-out infinite;
+}
+.viewer-loading[hidden] { display: none; }
+@keyframes viewer-blink {
+  0%, 100% { opacity: .35; }
+  50%      { opacity: 1; }
+}
+
+.viewer-hud {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .12em;
+  color: var(--on-overlay);
+  mix-blend-mode: difference;
+}
+.viewer-tools {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+}
+.viewer-btn {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  padding: 8px 12px;
+  color: var(--fg);
+  background: rgba(0, 0, 0, .62);
+  border: var(--bw) solid var(--hud-line);
+  cursor: pointer;
+  transition: all var(--t-fast) ease;
+}
+.viewer-btn:hover,
+.viewer-btn[aria-pressed='true'] { border-color: var(--acc); color: var(--acc-text); }
+
+.viewer-caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+  margin-top: var(--s4);
+  min-height: 1.6em;
+}
+.viewer-scene {
+  font-family: var(--font-hud);
+  font-size: 11px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--acc-text);
+}
+.viewer-note { color: var(--fg-dim); font-size: .9375rem; }
+
+/* ── 胶片条 ── */
+.filmstrip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  list-style: none;
+  margin: var(--s5) 0 0;
+  padding: 0 0 var(--s2);
+  scrollbar-width: none;
+}
+.filmstrip::-webkit-scrollbar { display: none; }
+.filmstrip button {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: var(--bw) solid transparent;
+  background: none;
+  cursor: pointer;
+  opacity: .42;
+  transition: opacity var(--t-fast) ease, border-color var(--t-fast) ease;
+}
+.filmstrip button img { display: block; width: 104px; height: 72px; object-fit: cover; }
+.filmstrip button:hover { opacity: .8; }
+.filmstrip button[aria-current='true'] { opacity: 1; border-color: var(--acc); }
+.filmstrip-n {
+  position: absolute;
+  left: 4px;
+  bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--on-overlay);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .9);
+}
+
+/* ── 正文 ── */
+.album-body { padding-bottom: var(--s8); max-width: 72ch; }
+
+/* ── 全屏查看（原生 dialog，不引第三方库） ── */
+.lightbox {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  max-height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, .94);
+}
+.lightbox::backdrop { background: rgba(0, 0, 0, .94); }
+.lightbox img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: 94vw;
+  max-height: 88vh;
+  object-fit: contain;
+}
+.lightbox-close,
+.lightbox-nav {
+  position: absolute;
+  z-index: 2;
+  background: none;
+  border: 0;
+  color: var(--on-overlay);
+  cursor: pointer;
+  font-family: var(--font-hud);
+  opacity: .65;
+  transition: opacity var(--t-fast) ease;
+}
+.lightbox-close { top: 14px; right: 18px; font-size: 30px; line-height: 1; }
+.lightbox-nav { top: 50%; transform: translateY(-50%); font-size: 44px; line-height: 1; padding: 0 18px; }
+.lightbox-prev { left: 0; }
+.lightbox-next { right: 0; }
+.lightbox-close:hover,
+.lightbox-nav:hover { opacity: 1; }
+.lightbox-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  text-align: center;
+  font-family: var(--font-hud);
+  font-size: 11px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--fg-mute);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket-face, .viewer-img, .viewer-img-ink, .filmstrip button { transition: none; }
+}
+
+/* ═══════════════ 首页票根带 ═══════════════
+
+   票根是横向的实物感元素，一排一张张列举太占纵向空间，
+   改成一条**缓慢自动滚动**的带子：悬停/触摸即暂停，可拖拽、可点箭头。
+   只展示前 N 张（见 index.astro 的 HOME_RAIL_MAX），其余点进相册看。 */
+.rail { position: relative; }
+.rail-viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  /* 两侧渐隐：用 mask 而不是叠渐变层，符合项目既有的裁切语言 */
+  mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
+}
+.rail-viewport::-webkit-scrollbar { display: none; }
+.rail-track {
+  display: flex;
+  gap: var(--s4);
+  list-style: none;
+  margin: 0;
+  padding: var(--s2) 0;
+  width: max-content;
+}
+.rail-item { flex: 0 0 clamp(230px, 26vw, 320px); }
+.rail-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-top: var(--s3);
+}
+.rail-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .16em;
+  color: var(--fg-faint);
+}
+.rail-nav { display: flex; gap: 8px; }
+.rail-arrow {
+  font-family: var(--font-hud);
+  font-size: 12px;
+  line-height: 1;
+  padding: 7px 11px;
+  color: var(--fg);
+  background: none;
+  border: var(--bw) solid var(--hud-line);
+  cursor: pointer;
+  transition: all var(--t-fast) ease;
+}
+.rail-arrow:hover { border-color: var(--acc); color: var(--acc-text); }
+@media (any-hover: none) { .rail-nav { display: none; } }
+
+/* 无 JS：插画层与放大按钮都不会工作，直接藏掉，避免"点了没反应"的控件 */
+@media (scripting: none) {
+  .viewer-tools, .lightbox { display: none; }
+}

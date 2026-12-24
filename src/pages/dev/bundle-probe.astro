@@ -1,0 +1,111 @@
+---
+/**
+ * 包体探针页 —— /dev/bundle-probe
+ *
+ * 存在的意义：把每个重依赖的真实字节成本变成可重复测量的事实。
+ * 页面本身没有产品价值，不进 sitemap、带 noindex，但请勿删除：
+ * 每次升级 React / Framer Motion / Three 之后，跑一次
+ *   npm run build && node scripts/measure-dist.mjs
+ * 就能立刻看到包体是否被某个依赖吃回去了。
+ *
+ * 这里刻意用不同的水合指令，以测量各自的成本差异：
+ *   client:load     —— 立刻水合（首屏就付费）
+ *   client:visible  —— 进入视口才水合
+ *   client:only     —— 完全跳过 SSR（3D 用，SSR 无意义且拖慢首屏）
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import MotionProbe from '../../components/islands/BundleProbe.tsx';
+import ProbeScene from '../../components/islands/ProbeScene.tsx';
+---
+
+<BaseLayout title="包体探针">
+  <section class="shell" style="padding-top: var(--s8);">
+    <div class="eyebrow">DEV / BUNDLE PROBE</div>
+    <h1 style="font-family: var(--font-display); font-size: 2.5rem; margin: var(--s4) 0;">
+      依赖成本标尺
+    </h1>
+    <p style="max-width: 68ch; color: var(--fg-dim); line-height: 1.6;">
+      这一页不面向访客，只用来量化 React / Framer Motion / Three.js 各自的价格。
+      首屏预算见 <code>docs/PLAN.md §3</code>，测量脚本为 <code>scripts/measure-dist.mjs</code>。
+    </p>
+
+    {/* client:visible —— 进入视口才水合 */}
+    <div style="margin-top: var(--s7);">
+      <MotionProbe client:visible />
+    </div>
+
+    {/* client:only —— 不进 SSR，独立 chunk */}
+    <div style="margin-top: var(--s7); height: 280px; border: var(--bw) solid var(--line); position: relative;">
+      <ProbeScene client:only="react" />
+    </div>
+
+    <div style="margin-top: var(--s7); display: grid; gap: var(--s3); font-family: var(--font-mono); font-size: .8125rem; color: var(--fg-mute);">
+      <div>client:load &nbsp;→ 首屏付费（本站全局壳层不用，故未在此页使用）</div>
+      <div>client:visible → 进入视口水合（Framer Motion 探针）</div>
+      <div>client:only &nbsp; → 不 SSR，独立 chunk（Three.js 探针）</div>
+    </div>
+
+    {/* Tailwind 工具类 + 层叠验证
+        自定义类 .probe-k 位于 components 层，工具类 text-acc2 位于 utilities 层。
+        同优先级下 utilities 层必须胜出 —— 若下面第一行为青蓝、第二行为黄，
+        说明层叠架构按预期工作。这是可被 scripts/verify-css-layers.mjs 断言的事实。 */}
+    <div class="mt-8 grid gap-2 border border-line p-4">
+      {/* 字体用 var(--font-hud) 而不是 Tailwind 的 font-hud 工具类：
+          该工具类需要 @theme 映射 --font-hud，而 Tailwind 的 --font-* 命名空间
+          与站内 token 同名，映射会写成自引用（见 tailwind.css 的说明）。 */}
+      <div class="text-acc2 text-2xl tracking-tight" style="font-family: var(--font-hud);">
+        TAILWIND / UTILITIES LAYER
+      </div>
+      <div class="probe-k text-acc2">层叠测试：本行应为青蓝（utilities 层胜出）</div>
+      <div class="probe-k">对照行：无工具类，应为 --acc（黄）</div>
+    </div>
+
+    <p style="margin-top: var(--s7);">
+      <a href="/" class="btn btn-ghost">返回首页</a>
+    </p>
+  </section>
+</BaseLayout>
+
+<style>
+  /* 约定：Astro 的 <style> 块默认以「未分层」输出，而未分层样式优先于任何 @layer，
+     于是页面 scoped 样式会盖住 Tailwind 工具类。显式包进 components 层即可解决。
+     本约定由 scripts/verify-css-layers.mjs 断言。 */
+  @layer components {
+    .probe {
+      font-family: var(--font-mono);
+      display: grid;
+      gap: var(--s4);
+      padding: var(--s5);
+      border: var(--bw) solid var(--line);
+    }
+    .probe-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--s4);
+    }
+    .probe-k {
+      font-family: var(--font-hud);
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+      color: var(--acc);
+    }
+    .probe-v {
+      color: var(--fg-mute);
+      font-size: 0.8125rem;
+    }
+    .probe-bar {
+      height: 3px;
+      background: var(--acc);
+    }
+    .probe3d {
+      position: absolute;
+      inset: 0;
+    }
+    .probe3d canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+</style>

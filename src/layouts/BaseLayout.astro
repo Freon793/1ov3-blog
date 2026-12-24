@@ -1,0 +1,158 @@
+---
+// 拉丁展示字体本地托管（体积小，国内加载快）
+// 中文不下载字体，走系统字体栈 —— 直接节省带宽
+import '@fontsource/rajdhani/600.css';
+import '@fontsource/rajdhani/700.css';
+import '@fontsource/michroma/400.css';
+
+import '../styles/tailwind.css';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+import Splash from '../components/Splash.astro';
+import TransitionOverlay from '../components/TransitionOverlay.astro';
+import { ClientRouter } from 'astro:transitions';
+import site from '../data/site.json';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = site.description } = Astro.props;
+
+const pageTitle = title === site.brand ? title : `${title} · ${site.brand}`;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? 'https://1ov3.me');
+const fx = site.effects;
+---
+
+<!doctype html>
+<html lang="zh-CN" data-reveal-enabled={String(fx.reveal)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    {/*
+      拒收录（全站）。这是刻意的策略，不是遗漏：
+        · <meta name="robots"> —— 爬虫读到才会把 URL 从索引里丢掉
+        · 配套的 X-Robots-Tag 响应头在 Caddy 层（对非 HTML 资源也生效）
+      两者缺一不可：只靠响应头，页面被别处镜像或换服务器后就失效；
+      只靠 meta，图片/JSON 这类没有 <head> 的响应管不到。
+      所以不要"顺手"删掉这一行 —— scripts/verify-pages.mjs 会断言全站都有它。
+      想恢复收录：删掉这一行 + Caddyfile 里的 X-Robots-Tag + 改 public/robots.txt。
+    */}
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {/* theme-color 无法读 CSS 变量，只能写字面值。取值必须与 tokens.css
+        的 --bg 一致 —— 这一点由 scripts/verify-tokens.mjs 断言，避免两处漂移。 */}
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F2F2F2" media="(prefers-color-scheme: light)" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+
+    {/* 后台「站点设置 → 动效开关」的配置，交给前端脚本读取 */}
+    <script type="application/json" id="site-effects" set:html={JSON.stringify(fx)} />
+
+    {/*
+      无 JS 兜底。
+      [data-reveal] 的初始状态是 opacity:0（等 IntersectionObserver 加 .is-in 才显示），
+      一旦脚本加载失败或用户禁用了 JS，整个页面的内容会**全部隐形且没有任何报错**。
+      这是一条必须有的保命规则：没有 JS 就把揭示元素直接显示出来。
+    */}
+    <noscript>
+      <style>
+        [data-reveal] {
+          opacity: 1 !important;
+          transform: none !important;
+          clip-path: none !important;
+        }
+        /* 纯装饰且依赖 JS 驱动的元素直接隐藏，避免留下半死的 UI */
+        .chapter-rail,
+        .scroll-ruler,
+        .splash,
+        .hero-scene { display: none !important; }
+        /* 题解页的筛选栏：没有 JS 时它按下去不会有任何反应，
+           而 SSR 输出的本来就是「全部平台 · 时间倒序」的完整列表，
+           所以整块藏掉就等于回到改造前那个静态列表。 */
+        [data-solutions-tools] { display: none !important; }
+      </style>
+    </noscript>
+
+    {/*
+      主题初始化必须在首屏绘制前执行，避免闪烁（这是唯一必须内联且同步的脚本）。
+
+      data-astro-rerun 是本文件里最关键的一个属性：
+      ClientRouter 换页时会**移除 <html> 上的所有属性**，只保留它自己的白名单
+      （data-astro-transition / data-astro-transition-fallback）。而 data-theme 是
+      运行时写上去的、构建产物里没有 —— 于是导航一次之后属性被抹掉，
+      :root[data-theme=…] 全部不匹配，所有颜色 token 失效，页面变成无样式。
+
+      data-astro-rerun 让这个脚本在每次导航后重新执行，把主题写回去。
+      motion.js 里还有一层 after-swap 兜底（那层在绘制前生效，可避免一帧无样式）。
+    */}
+    <script is:inline data-astro-rerun>
+      (function () {
+        try {
+          var saved = localStorage.getItem('theme');
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          document.documentElement.dataset.theme = saved || (prefersDark ? 'dark' : 'light');
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
+
+    {/*
+      ClientRouter 提供客户端导航与转场生命周期事件。
+      没有它就无法"先播遮罩、再换页" —— 原生 MPA 导航会立刻把新页面画出来。
+      浏览器不支持 View Transitions 时它会自动退回普通导航，属优雅降级。
+    */}
+    <ClientRouter />
+  </head>
+
+  <body>
+    {fx.splash && <Splash />}
+
+    {/* 页面转场遮罩：transition:persist 让它跨导航存活，否则出场动画会被 DOM 交换打断 */}
+    {fx.sectionSweep !== false && <TransitionOverlay />}
+
+    {/* 自定义光标（仅指针设备启用，见 motion.js；无 JS 时不渲染任何东西） */}
+    <div class="cursor-ring" aria-hidden="true"></div>
+    <div class="cursor-dot" aria-hidden="true"></div>
+
+    {/* 背景装饰层：纯 CSS 网格 + 渐隐竖线 */}
+    <div class="bg-deco" aria-hidden="true"></div>
+
+    {/* 跳转到主内容：键盘用户不必逐个 Tab 过导航 */}
+    <a class="skip-link" href="#main">跳到主内容</a>
+
+    {/* 右侧垂直刻度尺（滚动驱动） */}
+    {
+      fx.scrollRuler && (
+        <div class="scroll-ruler" aria-hidden="true">
+          <div class="scroll-ruler-track">
+            <div class="scroll-ruler-fill" />
+            <div class="scroll-ruler-head" />
+          </div>
+          <div class="scroll-ruler-pct">000%</div>
+        </div>
+      )
+    }
+
+    <Nav />
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <Footer />
+
+    <script>
+      import '../scripts/motion.js';
+    </script>
+  </body>
+</html>

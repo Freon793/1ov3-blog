@@ -1,0 +1,18 @@
+---
+interface Props {
+  items: string[];
+}
+const { items } = Astro.props;
+// 复制一遍实现无缝循环（CSS 里位移 -50%）
+const loop = [...items, ...items];
+---
+
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track">
+    {
+      loop.map((t) => (
+        <span class="ticker-item">{t}</span>
+      ))
+    }
+  </div>
+</div>

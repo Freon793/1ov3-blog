@@ -1,0 +1,56 @@
+---
+import { getCollection, render } from 'astro:content';
+import EntryLayout from '../../layouts/EntryLayout.astro';
+import AlbumLayout from '../../layouts/AlbumLayout.astro';
+import { readingMinutes } from '../../utils/text';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  return posts.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const d = entry.data;
+
+/**
+ * 两种内容，同一个集合：
+ *   有 photos → 相册页（门票 + 显影切换 + 胶片条）
+ *   无 photos → 原来的文字文章版式
+ * 这样「影像」和「文章」共用 /posts/ 与同一套导航，不需要再加一个分类。
+ */
+const isAlbum = d.photos.length > 0;
+---
+
+{
+  isAlbum ? (
+    <AlbumLayout
+      title={d.title}
+      summary={d.summary}
+      date={d.date}
+      location={d.location}
+      tags={d.tags}
+      ticket={d.ticket}
+      photos={d.photos}
+      slug={entry.id}
+    >
+      <Content />
+    </AlbumLayout>
+  ) : (
+    <EntryLayout
+      title={d.title}
+      summary={d.summary}
+      date={d.date}
+      updated={d.updated}
+      kind="POSTS"
+      tags={d.tags}
+      headings={headings}
+      readingMin={readingMinutes(entry.body)}
+    >
+      <Content />
+    </EntryLayout>
+  )
+}

@@ -1,0 +1,75 @@
+/* ══════════════════════════════════════════════════════════════
+   Tailwind CSS v4 入口 + 层叠架构
+   ══════════════════════════════════════════════════════════════
+
+   两个刻意的取舍，都是为了不与现有手写样式打架：
+
+   1) **不引 preflight**。现有 global.css 已有自己的 reset 与基础样式，
+      再叠一层 Tailwind preflight 会出现双重 reset、表单控件回退、
+      标题字重被重置等问题，排查成本远高于收益。
+      只取 theme + utilities 两层。
+
+   2) **自有样式显式分层**。CSS 层叠里「未分层样式」优先级高于任何 @layer。
+      若把 global.css 留在层外，它会盖住全部 Tailwind 工具类
+      （写了 `flex` 却没生效，且看不出原因）。
+      把自有样式放进 base/components 层后，utilities 层天然优先，
+      层叠顺序在一处可控。
+   ══════════════════════════════════════════════════════════════ */
+
+/* 层顺序声明必须出现在 @import 之前 */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* 自有样式：tokens 进 base，组件样式进 components */
+@import './tokens.css' layer(base);
+@import './global.css' layer(components);
+@import './motion.css' layer(components);
+/* 影像 / 相册（票根墙、大图浏览、胶片条、lightbox）—— 同样进 components 层，
+   于是 Tailwind 工具类仍能覆盖它 */
+@import './album.css' layer(components);
+
+/* ── 把设计令牌暴露给 Tailwind ──────────────────────────────────
+   用 `inline` 让工具类直接输出 var(--x)，而不是再包一层 --color-x，
+   这样主题切换（data-theme）时工具类会自动跟随，无需重新生成 CSS。
+
+   ⚠️ **只映射 `--color-*`，不映射 `--font-*` 与 `--radius-*`。**
+   原因（实测踩到）：Tailwind 的主题命名空间里，`--font-*` 与 `--radius-*`
+   与站内 token **同名**，于是写成 `--font-display: var(--font-display)`
+   就产生了**自引用**。自定义属性自引用会形成循环，该 token 会在
+   computed-value 阶段失效（用完的值变成 guaranteed-invalid）。
+
+   目前只是侥幸没炸 —— `theme` 层在前、`base` 层在后，tokens.css 的定义
+   覆盖了自引用那条。但只要层序一变（或有人把 tokens 挪个层），
+   字体就会静默退回浏览器默认，且产物里看不出任何异常。
+
+   `--color-*` 不与站内 token 同名（站内是 `--acc` 而非 `--color-acc`），
+   引用安全，保留。
+
+   代价：Tailwind 的 `font-*` 工具类不可用，字体一律用
+   `font-family: var(--font-x)` 写。断言见 scripts/verify-css-layers.mjs
+   （会检查产物中是否存在自引用）。 */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-alt: var(--bg-alt);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-panel-hi: var(--panel-hi);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+
+  --color-fg: var(--fg);
+  --color-fg-dim: var(--fg-dim);
+  --color-fg-mute: var(--fg-mute);
+  --color-fg-faint: var(--fg-faint);
+
+  --color-acc: var(--acc);
+  --color-acc-hover: var(--acc-hover);
+  --color-acc-active: var(--acc-active);
+  --color-acc2: var(--acc2);
+  --color-acc2-hover: var(--acc2-hover);
+  --color-ok: var(--c-ok);
+  --color-warn: var(--c-warn);
+  --color-err: var(--c-err);
+}

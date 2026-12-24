@@ -1,0 +1,105 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CardGrid from '../../components/islands/CardGrid.tsx';
+import AlbumWall from '../../components/AlbumWall.astro';
+import site from '../../data/site.json';
+import { countPhotos } from '../../utils/albums';
+
+const cfg = site.sections.posts;
+
+const all = (await getCollection('posts')).filter((e: any) => !e.data.draft);
+const byDate = (a: any, b: any) => b.data.date.valueOf() - a.data.date.valueOf();
+
+/** 有 photos 的是相册（一次行程），其余仍按文字文章展示 */
+const albums = all.filter((e: any) => e.data.photos.length > 0).sort(byDate);
+const articles = all.filter((e: any) => e.data.photos.length === 0).sort(byDate);
+
+const fmt = (d: Date) =>
+  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+const totalPhotos = countPhotos(albums);
+
+/** 文章卡片沿用原有岛（有指针且未开启减少动效时才水合） */
+const articleCards = articles.map((p: any, i: number) => ({
+  href: `/posts/${p.id}/`,
+  index: i + 1,
+  kind: 'POSTS',
+  title: p.data.title,
+  summary: p.data.summary,
+  date: fmt(p.data.date),
+  meta: p.data.tags.slice(0, 3),
+}));
+---
+
+<BaseLayout title={cfg.listTitle}>
+  <section class="shell section">
+    <div class="section-head sweep-line" data-reveal>
+      <h2 class="section-title">
+        <small>{cfg.listSub}</small>
+        {cfg.listTitle}
+      </h2>
+      <span class="hud">
+        {String(albums.length).padStart(2, '0')} ALBUMS · {String(totalPhotos).padStart(2, '0')} PHOTOS
+      </span>
+    </div>
+
+    <p style="color:var(--fg-dim); max-width:62ch; margin:0 0 var(--s7);" data-reveal data-delay="1">
+      {cfg.lede}
+    </p>
+
+    {albums.length === 0 && articles.length === 0 && <p class="hud" data-empty>{cfg.empty}</p>}
+  </section>
+
+  {/* ── 相册：按行程分组，组内就是票根墙 ── */}
+  {
+    albums.map((a: any) => (
+      <section class="shell section album-group">
+        <div class="section-head" data-reveal>
+          <h3 class="album-group-title">
+            <a href={`/posts/${a.id}/`}>{a.data.title}</a>
+          </h3>
+          <span class="hud">
+            {a.data.location ?? ''} {a.data.location ? '·' : ''} {fmt(a.data.date)} ·{' '}
+            {String(a.data.photos.length).padStart(2, '0')} ITEMS
+          </span>
+        </div>
+        {a.data.summary && (
+          <p class="album-group-lede" data-reveal>
+            {a.data.summary}
+          </p>
+        )}
+        <AlbumWall
+          compact
+          eagerCount={0}
+          tickets={a.data.photos.map((p: any, i: number) => ({
+            href: `/posts/${a.id}/#${String(i + 1).padStart(2, '0')}`,
+            card: p.card ?? p.src,
+            alt: p.alt,
+            title: p.title,
+            index: String(i + 1).padStart(2, '0'),
+          }))}
+        />
+      </section>
+    ))
+  }
+
+  {/* ── 文字文章：沿用原来的卡片网格 ── */}
+  {
+    articles.length > 0 && (
+      <section class="shell section">
+        <div class="section-head sweep-line" data-reveal>
+          <h2 class="section-title">
+            <small>文字</small>
+            手记
+          </h2>
+          <span class="hud">{String(articles.length).padStart(2, '0')} ITEMS</span>
+        </div>
+        <CardGrid
+          items={articleCards}
+          client:media="(any-hover: hover) and (prefers-reduced-motion: no-preference)"
+        />
+      </section>
+    )
+  }
+</BaseLayout>

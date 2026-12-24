@@ -1,0 +1,25 @@
+---
+import site from '../data/site.json';
+
+interface Props {
+  /** 启动画面的进度文案，可用后台配置 */
+  steps?: string[];
+}
+const { steps = ['INITIALIZING', 'LOADING ASSETS', 'BUILDING LAYOUT', 'SYSTEM READY'] } = Astro.props;
+---
+
+<!-- 启动动画：每个会话只播一次，之后从 DOM 移除 -->
+<div class="splash" aria-hidden="true">
+  <div class="splash-box">
+    <div class="splash-logo"><i></i><i></i><i></i></div>
+
+    <div class="splash-name">{site.brand}</div>
+
+    <div class="splash-line">&gt; {steps[0]}</div>
+
+    <div class="splash-bar-outer">
+      <div class="splash-bar-inner"></div>
+    </div>
+    <div class="splash-pct">000%</div>
+  </div>
+</div>

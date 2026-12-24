@@ -1,0 +1,172 @@
+{
+  "_readme": "全站文案唯一来源。后台「站点设置」直接编辑这个文件。支持 {{year}} / {{buildTime}} / {{uptime}} 三个占位变量。",
+  "brand": "1OV3",
+  "brandSub": "Personal Site",
+  "description": "Freon 的个人博客：整理算法题解、实拍与插画相册，以及不成体系的零散想法。",
+  "uptimeFrom": "2026-09-26",
+  "effects": {
+    "_readme": "动效开关，true 开 / false 关。改完点发布即可生效。",
+    "splash": true,
+    "gridDrift": true,
+    "scrollRuler": true,
+    "sectionSweep": true,
+    "cardScan": true,
+    "typewriter": true,
+    "countUp": true,
+    "reveal": true
+  },
+  "nav": [
+    {
+      "href": "/",
+      "label": "HOME",
+      "title": "首页"
+    },
+    {
+      "href": "/posts/",
+      "label": "PHOTOS",
+      "title": "影像"
+    },
+    {
+      "href": "/solutions/",
+      "label": "SOLUTIONS",
+      "title": "题解"
+    },
+    {
+      "href": "/essays/",
+      "label": "ESSAYS",
+      "title": "杂谈"
+    },
+    {
+      "href": "/about/",
+      "label": "ABOUT",
+      "title": "关于"
+    }
+  ],
+  "hero": {
+    "eyebrow": "SIGNAL / ONLINE — SELF-HOSTED",
+    "titleTop": "Freonの",
+    "titleHighlight": "个人小站",
+    "lede": "“普通”和“理所当然”是什么呢？",
+    "btnPrimary": {
+      "text": "看看题解",
+      "href": "/solutions/"
+    },
+    "btnGhost": {
+      "text": "关于本站",
+      "href": "/about/"
+    }
+  },
+  "ticker": [
+    "SIGNAL ONLINE",
+    "FREON",
+    "CHAMPION",
+    "SELF-HOSTED ON DEBIAN",
+    "PERSONAL BLOG",
+    "POWERED BY ASTRO + CLOUDFLARE"
+  ],
+  "sections": {
+    "posts": {
+      "homeTitle": "最新影像",
+      "homeSub": "02 / Photos",
+      "listTitle": "影像",
+      "listSub": "02 / Photos",
+      "lede": "出去走走时随手拍的照片，回来照着重画成钢笔淡彩 —— 点开可以左右对照。",
+      "empty": "还没有照片。",
+      "moreLink": "全部 PHOTOS →",
+      "cardKind": "PHOTO"
+    },
+    "solutions": {
+      "homeTitle": "题解",
+      "homeSub": "03 / Solutions",
+      "listTitle": "题解",
+      "listSub": "03 / Solutions",
+      "lede": "这里充满了代码的味道喵~ 洛谷、力扣、牛客和其他平台的题解放在一起，可按平台筛选、按题号或时间排序。",
+      "empty": "还没有题解。",
+      "moreLink": "全部 SOLUTIONS →",
+      "cardKind": "SOLUTION"
+    },
+    "essays": {
+      "homeTitle": "杂谈",
+      "homeSub": "04 / Essays",
+      "listTitle": "杂谈",
+      "listSub": "04 / Essays",
+      "lede": "一些还没成体系的想法：读到的、写过的、路上想到的。慢一点写，算是给平常日子留个底。",
+      "empty": "还没有杂谈。",
+      "moreLink": "全部 ESSAYS →",
+      "cardKind": "ESSAY"
+    }
+  },
+  "stats": {
+    "posts": {
+      "label": "Photos",
+      "unit": "张"
+    },
+    "solutions": {
+      "label": "Solutions",
+      "unit": "题"
+    },
+    "essays": {
+      "label": "Essays",
+      "unit": "篇"
+    },
+    "uptime": {
+      "label": "Uptime",
+      "unit": "天"
+    }
+  },
+  "entry": {
+    "updatedPrefix": "更新于",
+    "statusLabel": "状态",
+    "tagsLabel": "Tags",
+    "backHome": "返回首页",
+    "visit": "访问",
+    "source": "源码",
+    "problemLink": "查看原题",
+    "itemSuffix": "ITEMS"
+  },
+  "notFound": {
+    "eyebrow": "ERROR / SIGNAL LOST",
+    "titlePrefix": "4",
+    "titleHighlight": "0",
+    "titleSuffix": "4",
+    "lede": "这条路径上没有数据 —— 可能是地址写错了，也可能页面已经搬走。",
+    "btnHome": "回到首页",
+    "btnPosts": "看看文章"
+  },
+  "about": {
+    "title": "关于",
+    "sub": "05 / About",
+    "hudLabel": "PERSONNEL FILE",
+    "stackTitle": "技术栈",
+    "styleTitle": "视觉风格说明",
+    "styleNote": "界面参考明日方舟与终末地官网的工业 HUD 语言：青绿强调色、1px 框线与细网格；所有视觉元素由 CSS 与 SVG 绘制，未使用任何游戏素材，字体为开源许可字体。",
+    "contactTitle": "联系"
+  },
+  "footer": {
+    "note": "小鸟为什么能在天空飞翔？猫咪为什么总是睡个不停？",
+    "builtWith": "BUILT WITH ASTRO",
+    "links": [
+      {
+        "text": "RSS",
+        "href": "/rss.xml",
+        "external": false
+      },
+      {
+        "text": "SITEMAP",
+        "href": "/sitemap-index.xml",
+        "external": false
+      },
+      {
+        "text": "GITHUB",
+        "href": "https://github.com/Freon793",
+        "external": true
+      }
+    ]
+  },
+  "social": [
+    {
+      "name": "GitHub",
+      "url": "https://github.com/Freon793"
+    }
+  ]
+}

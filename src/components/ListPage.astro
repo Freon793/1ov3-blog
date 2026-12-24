@@ -1,0 +1,70 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CardGrid from './islands/CardGrid.tsx';
+import site from '../data/site.json';
+
+interface Item {
+  href: string;
+  title: string;
+  summary?: string;
+  date: Date;
+  meta?: string[];
+}
+
+interface Props {
+  /** <title> 用 */
+  title: string;
+  /** 区块小标题，如 01 / Posts */
+  sub: string;
+  /** 一段引导文字 */
+  lede: string;
+  items: Item[];
+  /** 卡片左上角编号前缀 */
+  kind: string;
+  /** 空状态文案 */
+  empty?: string;
+}
+
+const { title, sub, lede, items, kind, empty = '这里还是空的。' } = Astro.props;
+
+/** 日期在这里格式化后传给岛，避免把日期逻辑搬进 JS bundle */
+const fmt = (d: Date) =>
+  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+const cards = items.map((it, i) => ({
+  href: it.href,
+  index: i + 1,
+  kind,
+  title: it.title,
+  summary: it.summary,
+  date: fmt(it.date),
+  meta: it.meta ?? [],
+}));
+---
+
+<BaseLayout title={title}>
+  <section class="shell section">
+    <div class="section-head sweep-line" data-reveal>
+      <h2 class="section-title">
+        <small>{sub}</small>
+        {title}
+      </h2>
+      <span class="hud">{String(items.length).padStart(2, '0')} {site.entry.itemSuffix}</span>
+    </div>
+
+    <p style="color:var(--fg-dim); max-width:62ch; margin:0 0 var(--s6);" data-reveal data-delay="1">{lede}</p>
+
+    {
+      items.length > 0 ? (
+        /* 水合门控：只有真有指针悬停、且未开启减少动效的设备才加载 React + Framer Motion。
+           卡片 HTML 已由 SSR 输出，触屏与无 JS 环境看到的列表完全一致，只是没有倾斜与聚光。 */
+        <CardGrid
+          items={cards}
+          client:media="(any-hover: hover) and (prefers-reduced-motion: no-preference)"
+        />
+      ) : (
+        <p class="hud" data-empty>{empty}</p>
+      )
+    }
+  </section>
+</BaseLayout>

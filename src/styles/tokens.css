@@ -1,0 +1,239 @@
+/* ══════════════════════════════════════════════════════════════
+   设计令牌
+   数值来源：docs/SPEC.md —— 明日方舟官网 ak.hypergryph.com 与
+             终末地官网 endfield.hypergryph.com 的线上 CSS 实测频次统计
+   （scripts/fetch-spec.mjs → analyze-css.mjs → verify-spec.mjs）
+
+   与上一版的三处关键修正（均由实测推翻旧假设）：
+     1) 主强调色改为青绿 #4FE3C1；原荧光黄 #FFFA00 降级为警示色保留
+     2) 缓动删除自定义 cubic-bezier —— 官网零自定义贝塞尔，只用 ease 关键字
+     3) 圆角 0px → 4px —— 官网矩形有明显 4px 级轻微圆角，并非全直角
+
+   亮色主题的语义色整体压深：深底上高饱和的荧光色在亮底上对比度会掉到
+   1.0～1.6（等于隐形）。全部数值由 scripts/check-contrast.mjs 按 WCAG
+   对比度门禁校验，不靠目测。
+   ══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── 品牌色 ────────────────────────────────────────────────
+     --acc-brand 是**不可变的品牌青绿**：用于 3D 场景、内联 SVG、
+     meta theme-color 等必须精确等于品牌色的场合。
+     主题相关的 --acc 会在亮色主题下压深，不要拿它当品牌常量用。 */
+  --acc-brand:  #4FE3C1;
+  --acc-ink:    #000000;   /* 落在强调色填充之上的文字色（青绿是亮色，故用黑） */
+
+  /* ── 几何 ────────────────────────────────────────────────── */
+  --radius:     4px;       /* 修正：官网矩形实测 4px 轻微圆角 */
+  --radius-sm:  2px;
+  --bw:         1px;       /* 描边宽度（官网 1px solid 实测 35 次） */
+  --bw-thick:   3px;
+
+  /* ── 字体 ──────────────────────────────────────────────────
+     官网拉丁族为 Novecentosanswide / Bender / Gilroy / Oswald，
+     这里用体积可控的免费替代（方向一致，见 SPEC §2）。
+     中文走系统字体栈，零下载 —— 在 35Mbps 家宽约束下是正确的取舍。 */
+  --font-display: 'Rajdhani', 'Oswald', system-ui, sans-serif;
+  --font-hud:     'Michroma', 'Rajdhani', ui-monospace, monospace;
+  --font-body:    system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+                  'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  /* ── 排版（SPEC 实测） ─────────────────────────────────────
+     展示型文字一律**负字距**（官网 -.05/-.02/-.03em），
+     正字距只用于极小的 HUD 标签。
+     行高：标题 1（官网实测 76 次），正文 1.6。 */
+  --ls-display: -.03em;
+  --ls-tight:   -.05em;    /* 配 7rem 幽灵数字 */
+  --ls-hud:     -.02em;
+  --ls-label:   1px;       /* 仅极小标签 */
+  --lh-tight:   1;
+  --lh-body:    1.6;
+
+  /* ── 动效（SPEC §4 实测时长分布） ───────────────────────────
+     .3s 是微交互标准时长（官网 215 次），.2s 次之（72），
+     .6s 用于图像缩放（35），1s 用于区块/页面转场（25）。 */
+  --t-fast:  .2s;
+  --t:       .3s;
+  --t-slow:  .6s;
+  --t-page:  1s;
+
+  /* 缓动：只用 CSS 关键字 —— 官网零自定义 cubic-bezier。
+     SPEC 反向断言会拦住任何重新引入的贝塞尔曲线。 */
+  --ease:    ease;
+  --ease-io: ease-in-out;
+  --ease-o:  ease-out;
+
+  /* ── 过渡预设 ──────────────────────────────────────────────
+     把 SPEC 里的三条机制固化成预设，避免每处重新推导：
+       --tr-ui    统一交互过渡（颜色/透明度）
+       --tr-show  显隐成对过渡（opacity + visibility，官网 21 次）
+       --tr-panel 区块/页面转场（三属性同改，SPEC §4.5） */
+  --tr-ui:    opacity var(--t) var(--ease), color var(--t) var(--ease),
+              background-color var(--t) var(--ease), border-color var(--t) var(--ease);
+  --tr-show:  opacity var(--t) var(--ease), visibility var(--t) var(--ease);
+  --tr-panel: transform var(--t-page) var(--ease), opacity var(--t-page) var(--ease),
+              visibility var(--t-page) var(--ease);
+
+  /* ── 间距（8px 基准） ───────────────────────────────────── */
+  --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px;
+  --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+
+  /* ── 布局 ───────────────────────────────────────────────── */
+  --maxw: 1100px;
+  --nav-h: 56px;
+
+  /* ── HUD 骨架常量（SPEC §6 实测高频值） ─────────────────────
+     官网版式的"框住内容带"结构：顶线 150px、底线 180px、右栏留白 92px。
+     这些是方舟版式感的数学来源，直接编码为 token。 */
+  --hud-top:         9.375rem;  /* 150px，顶部框线 */
+  --hud-bottom:      11.25rem;  /* 180px，底部框线 */
+  --hud-right:       5.75rem;   /*  92px，右侧留白 */
+  --hud-right-inner: 14.75rem;  /* 236px，右内侧栏 */
+  --hud-left:        9rem;      /* 144px，主内容左起 */
+  --cta-w:           17.25rem;  /* 276px，CTA 按钮宽 */
+  --cta-h:           3.75rem;   /*  60px，CTA 按钮高 */
+
+  /* 幽灵大数字：官网 font-size:7rem / letter-spacing:-.05em。
+     颜色随主题（见下方主题块）—— 官网的 #242424 语义是"在纯黑底上比底色亮一点的水印"，
+     亮底上必须反过来比底色暗一点，否则会变成一块突兀的黑字。 */
+  --ghost-size:  7rem;
+
+  /* ── 代码高亮（Shiki 的 css-variables 主题） ─────────────────
+     Astro 默认用 Shiki github-dark（背景 #24292e 的蓝灰），与本站
+     「纯黑底 + 青绿强调」冲突。改用 css-variables 特殊主题后，
+     代码颜色全部来自下面这组变量。
+
+     关键：这些变量的值本身就是主题相关的 token，所以**只需定义一次**
+     （放在 base 块而非两个主题块里），代码块会自动跟随 data-theme 切换，
+     不必维护两套色值，也不会与全站配色分叉。 */
+  --astro-code-background:              var(--panel);
+  --astro-code-foreground:              var(--fg-dim);
+  --astro-code-token-comment:           var(--fg-faint);
+  --astro-code-token-punctuation:       var(--fg-mute);
+  --astro-code-token-parameter:         var(--fg-dim);
+  --astro-code-token-keyword:           var(--acc);
+  --astro-code-token-function:          var(--acc2);
+  --astro-code-token-string:            var(--c-ok);
+  --astro-code-token-string-expression: var(--c-ok);
+  --astro-code-token-constant:          var(--c-warn);
+  --astro-code-token-link:              var(--acc2);
+}
+
+/* ══════════════ 暗色主题：纯黑底 + 青绿强调 ══════════════
+   底色用纯黑（官网 #000000 实测 174 次，是第一高频色），
+   不是"近黑"——面板才承担层次。 */
+:root[data-theme='dark'] {
+  --bg:        #000000;   /* SPEC #1（174 次） */
+  --bg-alt:    #191919;   /* SPEC #3（85 次） */
+  --panel:     #191919;   /* 真实面板底 */
+  --panel-2:   #1d1f20;   /* SPEC #12（14 次） */
+  --panel-hi:  #242424;   /* SPEC #13（11 次） */
+  --line:      #35373c;   /* SPEC #10（15 次） */
+  --line-soft: #29292c;
+
+  /* HUD 框线：比普通描边亮一档（SPEC：hsla(0,0%,100%,.3) / .5） */
+  --hud-line:        color-mix(in srgb, #ffffff 30%, transparent);
+  --hud-line-strong: color-mix(in srgb, #ffffff 50%, transparent);
+  --ghost-color:     #242424;  /* SPEC #13：纯黑底上比底色亮一点的水印 */
+
+  --fg:       #ffffff;    /* SPEC #2（166 次） */
+  --fg-dim:   #d9d9d9;    /* SPEC #7（22 次） */
+  /* 次要文字在 2026-12 体检后提亮：原 #999 / #585858 在纯黑上分别是 7.4 / 2.95，
+     小号 HUD 标签与元信息偏难读。提亮到 9.7 / 6.1，仍保留 dim > mute > faint 的层级。 */
+  --fg-mute:  #b0b0b0;    /* SPEC #8（20 次），对比度 9.7:1 */
+  --fg-faint: #8a8a8a;    /* SPEC #14（13 次），对比度 6.1:1 */
+
+  /* 影像页的"实物"用色：票根卡与照片是暖白纸张，压在黑底机台上。
+     单独开两个 token，而不是在 album.css 里写字面值 —— 否则
+     "改一处换色全站生效"就不成立了（verify-tokens.mjs 会拦）。 */
+  --paper:      #ffffff;  /* 纸张/票根底色 */
+  --on-overlay: #ffffff;  /* 图上与全屏遮罩上的文字（遮罩恒为深色，两套主题都取浅色） */
+
+  /* 深底上直接用品牌青绿 */
+  --acc:      #4FE3C1;
+  --acc-hover:#6FEBD0;
+  --acc-active:#3AC7A8;
+  --acc-text: #4FE3C1;
+  /* 强调色的辉光：深底上需要发光才有"信号"感。
+     此前 global.css 用的是 var(--acc-glow, 回落值) —— 该 token 从未定义，
+     属于靠 fallback 勉强运行的死代码，这里补上并做成主题感知。 */
+  --acc-glow: 0 0 10px color-mix(in srgb, var(--acc) 55%, transparent);
+  --acc2:     #18D1FF;    /* SPEC #6（42 次） */
+  --acc2-hover:#06BBFF;
+
+  --c-ok:     #00FFA2;    /* SPEC（9 次） */
+  --c-warn:   #FFFA00;    /* SPEC #4（57 次），降级为警示色 */
+  --c-err:    #FF1AAC;    /* SPEC（6 次） */
+
+  --stripe: rgba(255,255,255,.022);     /* 斜条纹的极淡填充 */
+  --grid:   rgba(181,181,181,.075);     /* 网格线 */
+  --shadow: 0 1px 0 rgba(0,0,0,.5);
+}
+
+/* ══════════════ 亮色主题：工业白底 + 压深青绿 ══════════════
+   语义色整体压深：荧光级高饱和色在亮底上对比度只有 1.0～1.6，
+   肉眼近乎不可见（这是上一版的实际缺陷，已由 check-contrast 抓出）。 */
+:root[data-theme='light'] {
+  --bg:        #F2F2F2;
+  --bg-alt:    #FAFAFA;
+  --panel:     #FFFFFF;
+  --panel-2:   #F7F7F7;
+  --panel-hi:  #EDEDED;
+  --line:      #D9D9D9;
+  --line-soft: #E5E5E5;
+
+  --hud-line:        color-mix(in srgb, #000000 22%, transparent);
+  --hud-line-strong: color-mix(in srgb, #000000 38%, transparent);
+  --ghost-color:     #E5E5E5;  /* 亮底上是比底色暗一点的水印 */
+
+  --fg:       #191919;
+  --fg-dim:   #424242;
+  /* 亮底上的次要文字同样压深：原 #858585 / #ABABAB 在 #F2F2F2 上只有 3.3 / 2.1；
+     现在 #686868 / #767676 分别约 5.0 / 4.1（后者用于极小的 HUD 标签）。 */
+  --fg-mute:  #686868;    /* 对比度 5.0:1 */
+  --fg-faint: #767676;    /* 对比度 4.1:1 */
+
+  /* 见 dark 主题同名 token 的说明 */
+  --paper:      #fffdf7;  /* 亮色下略偏暖，与钢笔画插画同一温度 */
+  --on-overlay: #ffffff;
+
+  /* 压深后的青绿：仍属同一色相家族，但对比度从 1.6 提升到 4.6 */
+  --acc:      #0E7C62;
+  --acc-hover:#0B6A54;
+  --acc-active:#085544;
+  --acc-text: #0E7C62;
+  /* 亮底上不需要发光，改用极淡的投影，避免"糊" */
+  --acc-glow: 0 0 8px color-mix(in srgb, var(--acc) 22%, transparent);
+  --acc2:     #0B6E8A;
+  --acc2-hover:#095A71;
+
+  --c-ok:     #0B7A4B;
+  --c-warn:   #7A6400;
+  --c-err:    #C40A79;
+
+  --stripe: rgba(0,0,0,.028);
+  --grid:   rgba(0,0,0,.055);
+  --shadow: 0 1px 2px rgba(0,0,0,.06);
+}
+
+/* ══════════════ 通用几何素材（从官网 CSS 提炼的技法） ══════════════ */
+
+/* 45° 斜条纹填充 */
+:root {
+  --pat-stripe: repeating-linear-gradient(-45deg, var(--stripe) 0, var(--stripe) 3px,
+                                          transparent 3px, transparent 6px);
+
+  /* 虚线格栅 */
+  --pat-ruler: repeating-linear-gradient(90deg, var(--grid) 0, var(--grid) 8px,
+                                         transparent 8px, transparent 12px);
+
+  /* 彩色装饰条（官网原文：#ff1aac → #00ffa2 → #fffa00） */
+  --rainbow: linear-gradient(90deg,
+                var(--c-err) 0, var(--c-err) 25%,
+                var(--c-ok)  25%, var(--c-ok) 50%,
+                var(--acc)   50%, var(--acc) 75%,
+                transparent  75%);
+
+  /* 竖线从上往下渐隐（官网原文：mask:linear-gradient(180deg,#000 0,#000 60%,transparent 90%)） */
+  --fade-down: linear-gradient(180deg, #000 0, #000 60%, transparent 90%);
+}

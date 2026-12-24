@@ -1,0 +1,33 @@
+---
+import site from '../data/site.json';
+import { t } from '../utils/text';
+---
+
+<footer class="footer">
+  <!-- 终末地标志性彩色装饰条 -->
+  <div class="rainbow" aria-hidden="true"></div>
+
+  <div class="shell footer-inner">
+    <div>
+      <div class="footer-note">© {t('{{year}}')} {site.brand} · {site.footer.builtWith}</div>
+      <div class="footer-note">{t(site.footer.note)} · BUILD {t('{{buildTime}}')}Z</div>
+    </div>
+
+    <div class="footer-note">
+      {
+        site.footer.links.map((l, i) => (
+          <>
+            {i > 0 && <span aria-hidden="true"> · </span>}
+            <a
+              href={l.href}
+              target={l.external ? '_blank' : undefined}
+              rel={l.external ? 'noopener' : undefined}
+            >
+              {l.text}
+            </a>
+          </>
+        ))
+      }
+    </div>
+  </div>
+</footer>

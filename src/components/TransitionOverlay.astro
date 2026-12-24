@@ -1,0 +1,32 @@
+---
+/**
+ * 页面转场遮罩
+ *
+ * 为什么用 Astro 的 View Transitions 而不是 React 路由 + AnimatePresence：
+ *   本站是 Astro 的 MPA（每个页面是独立的静态 HTML）。用 AnimatePresence 做转场
+ *   意味着把整站改成 React SPA —— 首页首屏就要背上 React 运行时 + 路由，
+ *   而 P0-2 实测 React DOM 运行时是 56.7KB/每页。
+ *   Astro 的 ClientRouter 提供同样的能力（客户端导航、生命周期事件、
+ *   元素跨导航持久化）而不改变站点架构。
+ *
+ * transition:persist 是关键：没有它，遮罩元素会在 DOM 交换时被新页面的遮罩替换，
+ * 正在播放的出场动画会被打断 —— 表现为"转场闪一下然后卡住"。
+ */
+---
+
+<div class="page-transition" id="page-transition" transition:persist aria-hidden="true">
+  <div class="pt-body">
+    <div class="pt-head">
+      <span class="pt-label">ROUTING</span>
+      <span class="pt-route">
+        <span data-pt-from>/</span>
+        <em>→</em>
+        <span data-pt-to>/</span>
+      </span>
+    </div>
+
+    {/* 进度线：不表示真实加载进度（无法得知），只表示"正在处理"。
+        做成不定式的来回扫动，而不是给出一个假的百分比 —— 假进度条比没有更糟。 */}
+    <div class="pt-track"><span class="pt-scan"></span></div>
+  </div>
+</div>

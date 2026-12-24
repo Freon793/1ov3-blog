@@ -1,0 +1,222 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CardGrid from '../components/islands/CardGrid.tsx';
+import AlbumWall from '../components/AlbumWall.astro';
+import TicketRail from '../components/TicketRail.astro';
+import Ticker from '../components/Ticker.astro';
+import HeroScene from '../components/islands/HeroScene.tsx';
+import site from '../data/site.json';
+import { t, uptimeDays } from '../utils/text';
+import { platformOf } from '../utils/solutions';
+import { countPhotos } from '../utils/albums';
+
+const byDateDesc = (a: any, b: any) => b.data.date.valueOf() - a.data.date.valueOf();
+
+const fmtDate = (d: Date) =>
+  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+async function load<T extends 'posts' | 'essays' | 'solutions'>(name: T) {
+  return (await getCollection(name)).filter((e: any) => !e.data.draft).sort(byDateDesc);
+}
+
+const posts = await load('posts');
+const essays = await load('essays');
+const solutions = await load('solutions');
+
+/**
+ * 首页区块 = 顶部导航里除「首页」以外的每一项，顺序与编号完全一致。
+ *   导航 01 HOME / 02 POSTS / 03 SOLUTIONS / 04 ESSAYS / 05 ABOUT
+ *   首页 01 INDEX（hero）/ 02 POSTS / 03 SOLUTIONS / 04 ESSAYS
+ * 关于页不是首页的滚动锚点，所以不进区块（它对应导航里的 05 ABOUT）。
+ * 加/删分类时：导航(site.json nav)、首页区块(这里)、后台集合列表 三处一起改。
+ */
+const blocks = [
+  {
+    key: 'posts',
+    href: '/posts/',
+    cfg: site.sections.posts,
+    entries: posts,
+    hudClass: 'hud',
+    tags: (p: any) => p.data.tags.slice(0, 3),
+  },
+  {
+    key: 'solutions',
+    href: '/solutions/',
+    cfg: site.sections.solutions,
+    entries: solutions,
+    hudClass: 'hud hud-cyan',
+    tags: (p: any) => [platformOf(p.data.platform).label, p.data.problem, p.data.difficulty].filter(Boolean),
+  },
+  {
+    key: 'essays',
+    href: '/essays/',
+    cfg: site.sections.essays,
+    entries: essays,
+    hudClass: 'hud',
+    tags: (p: any) => p.data.tags.slice(0, 3),
+  },
+];
+
+const stats = [
+  // 「Photos」统计的是相册里的照片张数，不是 posts 条目数（文字文章不是照片）
+  { key: 'posts', n: countPhotos(posts) },
+  { key: 'solutions', n: solutions.length },
+  { key: 'essays', n: essays.length },
+  { key: 'uptime', n: uptimeDays() },
+] as const;
+
+const st = site.stats as Record<string, { label: string; unit: string }>;
+
+/**
+ * 首页 02 区块放哪一本相册：posts 里最新的一本（有 photos 的那些）。
+ * 点任一张票根 → 进相册详情并定位到那一张。
+ */
+const newestAlbum = posts.find((p: any) => p.data.photos.length > 0);
+
+/**
+ * 首页票根带最多铺几张 —— 其余的「点进去才能浏览」。
+ * 想改数量就改这里（带子会自动变长/变短，速度也按内容宽度自适应）。
+ */
+const HOME_RAIL_MAX = 6;
+
+/** 章节导航：编号与顶部导航同源，只列首页真实存在的锚点 */
+const chapters = [
+  { id: 'index', n: '01', label: 'INDEX', title: '首页' },
+  { id: 'posts', n: '02', label: 'PHOTOS', title: '影像' },
+  { id: 'solutions', n: '03', label: 'SOLUTIONS', title: '题解' },
+  { id: 'essays', n: '04', label: 'ESSAYS', title: '杂谈' },
+];
+---
+
+<BaseLayout title={site.brand}>
+  <!-- ═══════════ HERO ═══════════
+       分层视差（背景/幽灵数字/3D/内容四层，速度各不相同）+ HUD 框线 + 幽灵章节数字。
+       视差进度由 motion.js 写入 --pl，CSS 各层用 calc 乘自己的速度系数。 -->
+  <section class="hero" id="index" data-parallax>
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="hero-ghost" aria-hidden="true">01</div>
+
+    {/* 3D 场景：媒体查询门控 —— 窄屏与 prefers-reduced-motion 用户完全不下载 React+three */}
+    <div class="hero-scene" aria-hidden="true">
+      <HeroScene client:media="(min-width: 768px) and (prefers-reduced-motion: no-preference)" />
+    </div>
+
+    <div class="hero-frame" aria-hidden="true">
+      <span class="hero-frame-line" data-edge="top"></span>
+      <span class="hero-frame-line" data-edge="bottom"></span>
+      <span class="hero-frame-line" data-edge="right"></span>
+    </div>
+
+    <div class="hero-inner shell">
+      <div class="hero-head">
+        <div class="hero-eyebrow" data-type={site.hero.eyebrow}></div>
+        <div class="hero-index">01 / INDEX</div>
+      </div>
+
+      <h1 class="hero-title" data-reveal="left">
+        {site.hero.titleTop}<br />
+        <span class="hl">{site.hero.titleHighlight}</span>
+      </h1>
+
+      <p class="hero-lede" data-reveal="left" data-delay="2">{site.hero.lede}</p>
+
+      <div class="hero-actions" data-reveal="left" data-delay="3">
+        <a href={site.hero.btnPrimary.href} class="btn">{site.hero.btnPrimary.text}</a>
+        <a href={site.hero.btnGhost.href} class="btn btn-ghost">{site.hero.btnGhost.text}</a>
+      </div>
+
+      <div class="stat-row" style="margin-top: var(--s7);" data-reveal data-delay="4">
+        {
+          stats.map((s) => (
+            <div class="stat">
+              <div class="stat-k">{st[s.key].label}</div>
+              <div class="stat-v">
+                {/* 初始文本就是真实数字：无 JS / 关闭计数动画时不能停在 0；
+                    运行天数另带 data-uptime，客户端按北京时间日期刷新（构建值会随天数过期） */}
+                <span
+                  data-count={String(s.n)}
+                  data-uptime={s.key === 'uptime' ? 'true' : undefined}
+                  data-uptime-from={s.key === 'uptime' ? site.uptimeFrom : undefined}
+                >
+                  {s.n}
+                </span>
+                <em>{st[s.key].unit}</em>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+
+      <div class="rainbow" style="margin-top: var(--s7);" data-reveal="clip" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 滚动信息条 ═══════════ -->
+  <Ticker items={site.ticker} />
+
+  <!-- ═══════════ 三个内容区块（02 影像 / 03 题解 / 04 杂谈） ═══════════ -->
+  {
+    blocks.map((b) => (
+      <section class="shell section" id={b.key} data-chapter-section>
+        <div class="section-head sweep-line" data-reveal>
+          <h2 class="section-title">
+            <small>{b.cfg.homeSub}</small>
+            {b.cfg.homeTitle}
+          </h2>
+          <a href={b.href} class={b.hudClass}>
+            {b.cfg.moreLink}
+          </a>
+        </div>
+
+        <p style="color:var(--fg-dim); max-width:62ch; margin:0 0 var(--s6);" data-reveal data-delay="1">
+          {b.cfg.lede}
+        </p>
+
+        {b.key === 'posts' && newestAlbum ? (
+          /* 影像：票根带 —— 横向缓慢自动滚动，只铺前 HOME_RAIL_MAX 张，
+             其余的进相册再看（首页是入口，不是列表）。
+             想改数量就改这个常量；票根卡直接用成品图，不进 React 岛，零首屏成本。 */
+          <TicketRail
+            max={HOME_RAIL_MAX}
+            tickets={newestAlbum.data.photos.map((p: any, i: number) => ({
+              href: `/posts/${newestAlbum.id}/#${String(i + 1).padStart(2, '0')}`,
+              card: p.card ?? p.src,
+              alt: p.alt,
+              title: p.title,
+              index: String(i + 1).padStart(2, '0'),
+            }))}
+          />
+        ) : b.entries.length > 0 ? (
+          <CardGrid
+            items={b.entries.slice(0, 4).map((p: any, i: number) => ({
+              href: `${b.href}${p.id}/`,
+              index: i + 1,
+              kind: b.cfg.cardKind,
+              title: p.data.title,
+              summary: p.data.summary,
+              date: fmtDate(p.data.date),
+              meta: b.tags(p),
+            }))}
+            client:media="(any-hover: hover) and (prefers-reduced-motion: no-preference)"
+          />
+        ) : (
+          <p class="hud" data-empty>{b.cfg.empty}</p>
+        )}
+      </section>
+    ))
+  }
+</BaseLayout>
+
+<!-- 章节导航：固定左侧（右侧已被滚动刻度尺占用）。
+     激活态由 motion.js 用 IntersectionObserver 维护，不监听 scroll。 -->
+<nav class="chapter-rail" aria-label="页面章节">
+  {
+    chapters.map((c) => (
+      <a href={`#${c.id}`} data-chapter={c.id} title={c.title}>
+        <span>{c.n}</span>
+        {c.label}
+      </a>
+    ))
+  }
+</nav>

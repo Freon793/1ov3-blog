@@ -1,0 +1,1359 @@
+/* ══════════════════════════════════════════════════════════════
+   全局样式 —— 融合风格（明日方舟 × 终末地）
+   ══════════════════════════════════════════════════════════════ */
+
+/*
+  ⚠️ 这里刻意**不 @import tokens.css / motion.css**。
+  入口是 tailwind.css，它已把三者各导入一次并指定了层：
+      @import './tokens.css'  layer(base);
+      @import './global.css'  layer(components);
+      @import './motion.css'  layer(components);
+
+  此前这里也 import 了 tokens.css 与 motion.css，导致它们被导入两遍：
+  tokens 同时出现在 layer base 与 layer components 中。后果有两层——
+    1) 产物 CSS 里每个 token 被定义两次（实测浪费约 8KB）
+    2) 更危险：同一 token 在两处定义，components 层覆盖 base 层。
+       两处值一旦不同，就会出现"改了 base 里的值却不生效"的隐蔽问题。
+  断言见 scripts/verify-css-layers.mjs（检查产物中是否存在重复定义）。
+*/
+
+/* ───────────────────────── Reset ───────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.75;
+  /* overflow-x: hidden 的副作用：另一轴会被规范提升为 auto，body 因此成为
+     **滚动容器**，而 ScrollTrigger 的 pin 依赖 position: fixed 相对视口定位，
+     会因此失准（表现为钉住时页面跳动或位置偏移）。
+     clip 只裁剪、不创建滚动容器，是正确做法；hidden 保留给旧浏览器回退。 */
+  overflow-x: hidden;
+  overflow-x: clip;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
+}
+
+img, svg, video { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; cursor: pointer; }
+
+::selection { background: var(--acc); color: var(--acc-ink); }
+
+/* ── 键盘焦点 ──────────────────────────────────────────────
+   此前全站没有任何 :focus-visible 样式 —— 键盘用户完全看不到焦点在哪。
+   :focus-visible 只在键盘导航时出现，鼠标点击不会留下焦点环。 */
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+/* 鼠标点击时去掉默认焦点环，避免与上面的规则形成双重指示 */
+:focus:not(:focus-visible) { outline: none; }
+
+/* 跳到主内容：键盘用户不必逐个 Tab 过导航与装饰元素 */
+.skip-link {
+  position: fixed;
+  top: var(--s3);
+  left: var(--s3);
+  z-index: 300;
+  padding: var(--s2) var(--s4);
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-family: var(--font-hud);
+  font-size: 12px;
+  letter-spacing: var(--ls-label);
+  transform: translateY(-250%);
+  transition: transform var(--t) var(--ease);
+}
+.skip-link:focus { transform: translateY(0); }
+
+/* ── 自定义光标 ────────────────────────────────────────────
+   几何与层级在这里，位移由 motion.js 写 transform。
+   原生光标的隐藏只挂在 .has-cursor 上 —— 该 class 由 JS 添加，
+   所以脚本失败时原生光标仍然存在。 */
+.cursor-dot,
+.cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 400;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t) var(--ease);
+}
+html.has-cursor .cursor-dot,
+html.has-cursor .cursor-ring { opacity: 1; }
+
+html.has-cursor,
+html.has-cursor * { cursor: none; }
+/* 文本输入与选择区域保留原生光标，否则看不到插入点 */
+html.has-cursor input,
+html.has-cursor textarea,
+html.has-cursor select,
+html.has-cursor [contenteditable] { cursor: auto; }
+
+.cursor-dot {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  background: var(--acc);
+  box-shadow: var(--acc-glow);
+}
+.cursor-ring {
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: var(--bw) solid color-mix(in srgb, var(--acc) 55%, transparent);
+  /* 不含 transform：位移必须即时跟随，滞后由 JS 的 lerp 产生 */
+  transition: opacity var(--t) var(--ease), width var(--t) var(--ease),
+              height var(--t) var(--ease), margin var(--t) var(--ease),
+              border-color var(--t) var(--ease);
+}
+html.cursor-hover .cursor-ring {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-color: var(--acc);
+}
+
+/* 滚动条 —— 方舟风格细条 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg-alt); }
+::-webkit-scrollbar-thumb { background: var(--line); border: 2px solid var(--bg-alt); }
+::-webkit-scrollbar-thumb:hover { background: var(--acc); }
+
+/* ───────────────────── 背景装饰层 ─────────────────────
+   纯 CSS，零图片、零 JS。固定在视口，滚动时不动。      */
+.bg-deco {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 虚线格栅（水平刻度感） */
+.bg-deco::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--pat-ruler);
+  opacity: .55;
+  /* 从顶部往下渐隐 —— 官网技法 */
+  -webkit-mask-image: var(--fade-down);
+  mask-image: var(--fade-down);
+}
+
+/* 竖向细线：左右各一条，同样渐隐 */
+.bg-deco::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  left: max(12px, calc(50% - 620px));
+  right: max(12px, calc(50% - 620px));
+  border-left: var(--bw) solid var(--grid);
+  border-right: var(--bw) solid var(--grid);
+  -webkit-mask-image: var(--fade-down);
+  mask-image: var(--fade-down);
+}
+
+/* ───────────────────────── 布局 ───────────────────────── */
+.shell {
+  position: relative;
+  z-index: 1;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 0 var(--s5);
+}
+
+/* 移动端用 svh（small viewport height）：移动浏览器的地址栏会让 100vh
+   比可视区更高，用 svh 才不会出现"首屏被地址栏切掉一截"。
+   保留 vh 一行作为不支持 svh 的旧浏览器回退。 */
+main { min-height: 60vh; }
+@supports (height: 100svh) {
+  main { min-height: 60svh; }
+}
+
+/* ───────────────────────── 顶部导航 ───────────────────────── */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--nav-h);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: var(--bw) solid var(--line);
+}
+
+.nav-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+}
+
+/* Logo：左侧粗竖条 + 等宽字（终末地按钮技法） */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-shrink: 0;
+}
+.brand::before {
+  content: '';
+  width: 6px;
+  height: 26px;
+  background: var(--acc);
+  box-shadow: var(--acc-glow);
+}
+.brand-name {
+  font-family: var(--font-hud);
+  font-size: 15px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+.brand-sub {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  margin-top: 1px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-left: auto;
+  list-style: none;
+  padding: 0; margin-bottom: 0;
+}
+
+.nav-links a {
+  position: relative;
+  display: block;
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--fg-dim);
+  transition: color var(--t-fast), background var(--t-fast);
+}
+/* hover：从左扫入的荧光块 */
+.nav-links a::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 0;
+  background: var(--acc);
+  opacity: .16;
+  transition: width var(--t) var(--ease);
+}
+.nav-links a:hover { color: var(--acc-text); }
+.nav-links a:hover::before { width: 100%; }
+.nav-links a[aria-current='page'] { color: var(--acc-text); }
+.nav-links a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 12px; right: 12px; bottom: 0;
+  height: 2px;
+  background: var(--acc);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 60%, transparent);
+}
+
+/* ───────────────────── 主题切换开关 ───────────────────── */
+.theme-sw {
+  display: flex;
+  border: var(--bw) solid var(--line);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+.theme-sw button {
+  border: 0;
+  background: transparent;
+  color: var(--fg-faint);
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .1em;
+  padding: 5px 9px;
+  transition: all var(--t-fast);
+}
+.theme-sw button[data-active='true'] {
+  background: var(--acc);
+  color: var(--acc-ink);
+}
+
+/* ───────────────────────── 通用元件 ───────────────────────── */
+
+/* 面板底 + 斜切角（两种相反方向） */
+.panel {
+  background: var(--panel);
+  border: var(--bw) solid var(--line);
+  position: relative;
+}
+
+/* 【已移除：.cut-tr / .cut-bl / .cut-both 三个 clip-path 切角工具类】
+   理由（依据 docs/SPEC.md 实测，不是审美偏好）：
+     · 官网 clip-path 实测只出现 8 次，且最高频的值是平凡的全矩形
+       polygon(0 0,100% 0,100% 100%,0 100%)，被当作动画两端状态用；
+       真正有设计意图的只有"左侧竖条"与"向下出血"两种形状。
+     · 切角硬边是通用"科技感"套路，不是方舟的版式语言。
+     · 官网的角部语言是 **1px 描边**（实测 35 次），不是裁切。
+   替代方案见 .card 的左竖条 + 高度过渡，以及 .card-spot 的角部记号。
+   clip-path 另有副作用：会创建包含块，使后代的 position:fixed 失效。 */
+
+/* HUD 小标签：方块标记 + 等宽大写 */
+.hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--fg-mute);
+}
+.hud::before {
+  content: '';
+  width: 7px; height: 7px;
+  background: var(--acc);
+  flex-shrink: 0;
+}
+.hud-cyan::before { background: var(--acc2); }
+
+/* 彩色装饰条 —— 终末地标志性元素 */
+.rainbow {
+  height: 4px;
+  background: var(--rainbow);
+}
+
+/* 数据条（站点统计用） */
+.stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border: var(--bw) solid var(--line);
+  background: var(--panel);
+}
+.stat {
+  flex: 1 1 auto;
+  min-width: 110px;
+  padding: var(--s3) var(--s4);
+  border-right: var(--bw) solid var(--line);
+}
+.stat:last-child { border-right: 0; }
+.stat-k {
+  font-family: var(--font-hud);
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.stat-v {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--fg);
+  margin-top: 2px;
+}
+.stat-v em { font-style: normal; font-size: 12px; color: var(--fg-faint); margin-left: 3px; }
+
+/* 按钮：终末地技法（粗左边框 + 荧光底） */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 9px 18px 9px 16px;
+  border: 0;
+  border-left: 6px solid var(--acc-hover);
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.btn:hover { background: var(--acc-hover); border-left-color: var(--acc-active); }
+.btn-ghost {
+  border: var(--bw) solid var(--line);
+  border-left: 6px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+}
+.btn-ghost:hover { border-color: var(--acc); border-left-color: var(--acc); background: var(--panel-hi); color: var(--acc-text); }
+
+/* ───────────────────────── 首页 Hero ───────────────────────── */
+/* ───────────────────────── HERO ─────────────────────────
+   按 docs/SPEC.md §6 的 HUD 骨架实现：
+     顶线 top:9.375rem(150px) / 底线 bottom:11.25rem(180px) / 右栏 right:5.75rem(92px)
+   这不是随意取的数，是官网实测的高频常量 —— "框住内容带"正是方舟版式感的来源。
+
+   视差由 motion.js 写入 `--pl`（0..1，hero 的滚动进度），
+   各层用 calc 乘以自己的速度系数。只动 transform，不碰布局属性。 */
+.hero {
+  position: relative;
+  padding: calc(var(--hud-top) + var(--s6)) 0 var(--s7);
+  min-height: min(88vh, 820px); /* 回退 */
+  min-height: min(88svh, 820px);
+  display: flex;
+  align-items: center;
+  overflow: hidden;          /* 幽灵数字与 3D 层的出血被裁掉 */
+  isolation: isolate;        /* 建立独立层叠上下文，避免与固定元素打架 */
+}
+
+/* ── 视差层 ─────────────────────────────────────────────── */
+.hero-bg,
+.hero-ghost,
+.hero-scene,
+.hero-inner {
+  transform: translate3d(0, calc(var(--pl, 0) * var(--pl-speed, 0) * 100px), 0);
+}
+
+/* L0 背景网格：最慢 */
+.hero-bg {
+  --pl-speed: -0.12;
+  position: absolute;
+  inset: -10% 0;
+  background-image: var(--pat-ruler);
+  opacity: .5;
+  /* 顶部与底部双向渐隐（SPEC：mask linear-gradient 是核心裁切机制） */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 74%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 74%, transparent 100%);
+  pointer-events: none;
+}
+
+/* L1 幽灵章节数字（SPEC：7rem / -.05em / 主题水印色） */
+.hero-ghost {
+  --pl-speed: -0.28;
+  position: absolute;
+  right: -0.06em;
+  bottom: 6%;
+  font-family: var(--font-display);
+  font-size: clamp(5rem, 22vw, var(--ghost-size));
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-tight);
+  color: var(--ghost-color);
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+
+/* L2 3D 场景：左缘渐隐，保证文字区始终可读 */
+.hero-scene {
+  --pl-speed: -0.06;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 52%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 52%);
+}
+.hero-scene-host { width: 100%; height: 100%; }
+.hero-scene canvas { display: block; width: 100%; height: 100%; }
+
+/* ── HUD 框线（SPEC §4.6：1px 线，状态切换时收进视口 -.25rem） ── */
+.hero-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero-frame-line {
+  position: absolute;
+  background: var(--hud-line);
+  transition: top var(--t-page) var(--ease), right var(--t-page) var(--ease),
+              bottom var(--t-page) var(--ease);
+}
+.hero-frame-line[data-edge='top'] {
+  top: var(--hud-top); left: 0; right: 0; height: var(--bw);
+}
+.hero-frame-line[data-edge='bottom'] {
+  bottom: var(--hud-bottom); left: 0; right: 0; height: var(--bw);
+}
+.hero-frame-line[data-edge='right'] {
+  right: var(--hud-right); top: 0; bottom: 0; width: var(--bw);
+}
+/* 离开 hero 时框线"扫出屏幕" */
+.hero.is-retracted .hero-frame-line[data-edge='top'] { top: -0.25rem; }
+.hero.is-retracted .hero-frame-line[data-edge='bottom'] { bottom: -0.25rem; }
+.hero.is-retracted .hero-frame-line[data-edge='right'] { right: -0.25rem; }
+
+/* ── L3 内容 ─────────────────────────────────────────────── */
+.hero-inner { --pl-speed: 0.10; width: 100%; }
+
+.hero-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s5);
+}
+
+.hero-eyebrow {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  margin: 0;
+}
+
+.hero-index {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: var(--ls-label);
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+
+/* 主标题：展示型文字用负字距（SPEC 修正 #5） */
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 7vw, 76px);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-display);
+  margin: 0 0 var(--s5);
+  color: var(--fg);
+  text-transform: uppercase;
+}
+.hero-title .hl {
+  color: var(--acc-text);
+  position: relative;
+  display: inline-block;
+}
+/* 标题下强调条：SPEC 里这是 border-left 竖条的变体，宽度由动画长出来 */
+.hero-title .hl::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -4px;
+  height: 3px;
+  background: var(--acc);
+  box-shadow: var(--acc-glow);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform var(--t-page) var(--ease) 0.15s;
+}
+.hero.is-live .hero-title .hl::after { transform: scaleX(1); }
+
+.hero-lede {
+  max-width: 58ch;
+  color: var(--fg-dim);
+  font-size: 16px;
+  line-height: var(--lh-body);
+  margin: 0 0 var(--s6);
+}
+.hero-lede strong { color: var(--fg); font-weight: 600; }
+
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+/* ── 左侧章节导航（右侧已被滚动刻度尺占用，故放左侧） ── */
+.chapter-rail {
+  position: fixed;
+  left: max(24px, calc(50% - 610px));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  opacity: 0;
+  /* 显隐走 SPEC 的 opacity+visibility 成对过渡 */
+  visibility: hidden;
+  transition: var(--tr-show);
+}
+.chapter-rail.is-ready { opacity: 1; visibility: visible; }
+
+.chapter-rail a {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: var(--ls-label);
+  color: var(--fg-faint);
+  transition: var(--tr-ui);
+}
+/* 编号前的短横线：激活时长出来（SPEC 的 width 过渡，官网 9 次） */
+.chapter-rail a::before {
+  content: '';
+  width: 8px;
+  height: var(--bw);
+  background: currentColor;
+  transition: width var(--t) var(--ease), background-color var(--t) var(--ease);
+}
+.chapter-rail a:hover { color: var(--fg-dim); }
+.chapter-rail a:hover::before { width: 16px; }
+.chapter-rail a[aria-current='true'] { color: var(--acc-text); }
+.chapter-rail a[aria-current='true']::before { width: 28px; background: var(--acc); }
+
+/* 视口不够宽时收起侧栏，避免压住内容 */
+@media (max-width: 1279px) {
+  .chapter-rail { display: none; }
+}
+
+/* 档案卡（右浮动，Personnel File 风格） */
+.profile {
+  margin-top: var(--s7);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--s4);
+}
+
+/* ───────────────────────── 区块标题 ───────────────────────── */
+.section { padding: var(--s7) 0; }
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s5);
+  padding-bottom: var(--s3);
+  border-bottom: var(--bw) solid var(--line);
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.5vw, 30px);
+  font-weight: 700;
+  /* 展示型文字负字距（SPEC 修正 #5） */
+  letter-spacing: var(--ls-display);
+  margin: 0;
+  line-height: var(--lh-tight);
+}
+.section-title small {
+  display: block;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  font-weight: 400;
+  margin-bottom: 4px;
+}
+
+/* ───────────────────────── 文章卡片 ───────────────────────── */
+.posts { display: grid; gap: var(--s4); }
+@media (min-width: 760px) { .posts.two { grid-template-columns: 1fr 1fr; } }
+
+.card {
+  display: block;
+  padding: var(--s5);
+  background: var(--panel);
+  border: var(--bw) solid var(--line);
+  position: relative;
+  overflow: hidden;
+  /* transform 由 React 岛的倾斜接管，这里只管颜色与描边 */
+  transition: border-color var(--t) var(--ease), background-color var(--t) var(--ease);
+}
+
+/* 左竖条：只占顶部一段，hover 时长满整列。
+   高度过渡是 SPEC 里官网真的在用的手法（transition 属性清单中 height 出现 5 次），
+   比"整条常亮"更有机械感，也比 clip-path 切角更贴官网语言。 */
+.card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 4px;
+  height: 8.125rem;              /* 130px —— 取自 SPEC 左侧竖条 clip-path 的实测宽度 */
+  background: var(--line);
+  transition: background-color var(--t) var(--ease), box-shadow var(--t) var(--ease),
+              height var(--t-slow) var(--ease);
+}
+.card:hover::before {
+  height: 100%;
+  background: var(--acc);
+  box-shadow: var(--acc-glow);
+}
+
+/* 指针聚光：由 CardGrid 岛写入 backgroundImage，这里只负责几何与层级 */
+.card-spot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t) var(--ease);
+  z-index: 0;
+}
+.card:hover .card-spot { opacity: 1; }
+/* 卡片内容必须浮在聚光之上 */
+.card > *:not(.card-spot) { position: relative; z-index: 1; }
+
+.card:hover { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+  font-family: var(--font-hud);
+  font-size: 9px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.card-idx { color: var(--acc-text); }
+.card-title {
+  font-family: var(--font-display);
+  font-size: clamp(19px, 2.6vw, 23px);
+  font-weight: 700;
+  letter-spacing: var(--ls-display);
+  line-height: var(--lh-tight);
+  margin: 0 0 var(--s2);
+  color: var(--fg);
+}
+.card:hover .card-title { color: var(--acc-text); }
+.card-desc {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-foot {
+  margin-top: var(--s4);
+  padding-top: var(--s3);
+  border-top: var(--bw) solid var(--line-soft);
+  display: flex;
+  gap: var(--s4);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+
+/* 标签 */
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border: var(--bw) solid var(--line);
+  color: var(--fg-mute);
+  transition: all var(--t-fast);
+}
+.tag:hover { border-color: var(--acc2); color: var(--acc2); }
+
+/* 项目横向轨道的样式（.track-*）随 projects 集合一并移除 ——
+   GSAP 只为那一个页面服务，删掉后 gsap 依赖也不再需要。
+   若要恢复横向轨道：git show <本提交之前>:src/components/ProjectTrack.astro。 */
+
+/* ─────────────────── 题解列表：平台分栏 / 搜索 / 排序 ───────────────────
+
+   这一块是纯 SSR 的静态外壳 —— 没有它页面照样能看（工具栏会被
+   BaseLayout 的 <noscript> 整块藏掉，剩下原来的静态列表），
+   有 JS 时由 motion.js 的 initSolutions() 通过 order/display 重排**已有节点**。
+
+   为什么不在 CSS 里做排序：
+   筛选用 display、排序用 grid 的 order（不移动 DOM 节点）。移动节点会与
+   React 岛的增量渲染打架（岛在触屏上不水合，DOM 是它 SSR 出来的），
+   order 只改变视觉摆放，不碰节点归属，是这里唯一安全的做法。 */
+.sol-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s4) var(--s6);
+  padding: var(--s3) 0 var(--s4);
+  margin-bottom: var(--s5);
+  border-top: var(--bw) solid var(--line-soft);
+  border-bottom: var(--bw) solid var(--line-soft);
+}
+.sol-tabs { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.sol-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: var(--s2) var(--s3);
+  background: var(--panel);
+  border: var(--bw) solid var(--line);
+  color: var(--fg-mute);
+  font-family: var(--font-hud);
+  font-size: 11px;
+  letter-spacing: var(--ls-hud);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: var(--tr-ui);
+}
+.sol-tab em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--fg-faint);
+  transition: color var(--t) var(--ease);
+}
+.sol-tab:hover { border-color: var(--acc); color: var(--fg); }
+/* 选中态用强调色描边 + 文字，而不是整块填充：
+   整块青绿会把四个按钮变成一排色块，与官网克制的用色不符 */
+.sol-tab.is-on {
+  border-color: var(--acc);
+  color: var(--acc-text);
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+}
+.sol-tab.is-on em { color: var(--acc-text); }
+
+.sol-fields { display: flex; flex-wrap: wrap; gap: var(--s5); margin-left: auto; }
+.sol-field { display: flex; flex-direction: column; gap: 6px; }
+.sol-k {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.sol-field input,
+.sol-field select {
+  height: 32px;
+  padding: 0 var(--s2);
+  background: var(--panel);
+  border: var(--bw) solid var(--line);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  transition: var(--tr-ui);
+}
+.sol-field input { width: 15rem; max-width: 100%; }
+.sol-field input:focus,
+.sol-field select:focus { border-color: var(--acc); outline: none; }
+.sol-search input::placeholder { color: var(--fg-faint); }
+@media (max-width: 640px) {
+  .sol-fields { margin-left: 0; width: 100%; }
+  .sol-field input { width: 100%; }
+  .sol-field { flex: 1 1 auto; }
+}
+
+/* .hud 是 inline-flex，会盖掉 [hidden] 的默认 display:none —— 必须显式关掉 */
+.hud[hidden] { display: none; }
+[data-solutions-empty] { margin-top: var(--s5); }
+
+/* ───────────────────────── 页脚 ───────────────────────── */
+.footer {
+  margin-top: var(--s8);
+  border-top: var(--bw) solid var(--line);
+  background: var(--bg-alt);
+}
+.footer-inner {
+  padding: var(--s6) 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s5);
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--fg-faint);
+}
+.footer-note { font-family: var(--font-mono); font-size: 11px; }
+.footer a:hover { color: var(--acc-text); }
+
+/* ───────────────────────── 档案页（关于） ─────────────────────────
+   「干员档案 / PERSONNEL FILE」的版式：幽灵编号 + HUD 标签 + 1px 数据网格。
+   刻意不做能力雷达图 —— specs 里全是硬件字符串，没有可作图的数值维度，
+   为填图表编造数字会让页面空洞。要加雷达请先补真实的数值字段。 */
+.dossier-head { position: relative; margin-bottom: var(--s6); }
+
+.dossier-ghost {
+  position: absolute;
+  right: 0;
+  top: -0.12em;
+  font-family: var(--font-display);
+  font-size: clamp(5rem, 16vw, 10rem);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-tight);
+  color: var(--ghost-color);
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+
+.dossier-label { margin-bottom: var(--s3); color: var(--fg-faint); }
+
+.dossier-title {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 6vw, 56px);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-display);
+  margin: 0 0 var(--s4);
+}
+
+.dossier-lede {
+  max-width: 62ch;
+  color: var(--fg-dim);
+  line-height: var(--lh-body);
+  margin: 0;
+}
+
+.dossier-rule { margin-top: var(--s5); }
+
+/* 数据网格：靠 1px 描边分隔而不是 gap —— 官网的 1px 网格语言。
+   只画右/下边并在容器补左/上，避免相邻格子出现双线。 */
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  border-top: var(--bw) solid var(--line);
+  border-left: var(--bw) solid var(--line);
+  margin-bottom: var(--s7);
+}
+.spec {
+  border-right: var(--bw) solid var(--line);
+  border-bottom: var(--bw) solid var(--line);
+  padding: var(--s4);
+  transition: background-color var(--t) var(--ease);
+}
+.spec:hover { background: var(--panel); }
+.spec-k {
+  font-family: var(--font-hud);
+  font-size: 9px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.spec-v {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: var(--ls-hud);
+  color: var(--fg);
+  margin-top: 4px;
+}
+.spec-s {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-faint);
+  margin-top: 2px;
+}
+
+.dossier-body { margin-bottom: var(--s7); }
+
+.dossier-contact {
+  max-width: 74ch;
+  padding-top: var(--s5);
+  border-top: var(--bw) solid var(--line);
+}
+.contact-list { list-style: none; margin: var(--s3) 0 0; padding: 0; }
+.contact-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: baseline;
+  padding: var(--s2) 0;
+  border-bottom: var(--bw) solid var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.contact-name {
+  min-width: 8ch;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+.contact-list a { color: var(--acc2); transition: var(--tr-ui); }
+.contact-list a:hover { color: var(--acc-text); }
+
+/* ───────────────────────── 404（SIGNAL LOST） ─────────────────────────
+   沿用首页的 HUD 语言，让错误页不是一块孤立的空白。 */
+.lost {
+  position: relative;
+  min-height: 62vh; /* 回退 */
+  min-height: 62svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.lost-ghost {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-display);
+  font-size: clamp(7rem, 30vw, 20rem);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-tight);
+  color: var(--ghost-color);
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+
+.lost-label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+  color: var(--fg-faint);
+}
+
+.lost-title {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 10vw, 96px);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-display);
+  margin: 0 0 var(--s4);
+}
+.lost-title .hl { color: var(--acc-text); }
+
+.lost-lede {
+  max-width: 56ch;
+  color: var(--fg-dim);
+  line-height: var(--lh-body);
+  margin: 0 0 var(--s6);
+}
+
+.lost-actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+.lost-rule { margin-top: var(--s7); }
+
+/* ───────────────────────── 文章页 ─────────────────────────
+   .nav 是 sticky（不是 fixed），所以内容只需普通上边距。 */
+
+/* 阅读进度：顶部 2px 条，motion.js 按正文滚动进度写宽度。
+   SPEC 的 transitioned props 里 width 出现 9 次 —— 用宽度做进度是官网手法。 */
+.read-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 70;
+  pointer-events: none;
+}
+.read-progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--acc);
+  box-shadow: var(--acc-glow);
+}
+
+.entry { padding-top: var(--s7); }
+.entry-head { max-width: 74ch; margin-bottom: var(--s6); }
+.entry-meta { margin-bottom: var(--s4); }
+.entry-updated { opacity: .6; }
+
+.entry-title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 42px);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-display);
+  margin: 0 0 var(--s4);
+}
+
+/* 副标题：直接来自 md frontmatter 的 summary，不需要在正文里再写一遍。
+   与正文用不同的字重与颜色区分层级 —— 它是"一句话概括"，不是正文开头。 */
+.entry-subtitle {
+  max-width: 68ch;
+  margin: calc(var(--s4) * -1 + var(--s1)) 0 var(--s4);
+  color: var(--fg-mute);
+  font-size: 15px;
+  line-height: var(--lh-body);
+  /* 左侧一条细线，沿用 SPEC 的左侧竖条语言 */
+  padding-left: var(--s4);
+  border-left: var(--bw) solid var(--line);
+}
+
+.entry-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+}
+.entry-read {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: var(--ls-label);
+  color: var(--fg-faint);
+}
+/* 原题链接：题解页头部的"查看原题 ↗"。
+   做成小徽标而不是大按钮 —— 它要和 MIN READ 这种元信息排在一行，
+   抢眼程度应该低于标题；hover 时才用强调色"点亮"。
+   箭头用 span 而不是字符画在文案里，方便无障碍读屏跳过。 */
+.entry-problem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: var(--bw) solid var(--line);
+  background: var(--panel);
+  color: var(--acc-text);
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  transition: var(--tr-ui);
+}
+.entry-problem:hover {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 10%, transparent);
+}
+.entry-problem-arrow { font-size: 11px; line-height: 1; }
+.entry-actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s4); }
+.entry-rule { margin-top: var(--s5); }
+
+/* 正文与目录：一份 DOM，两种排布。
+   窄屏时目录在正文之上（符合阅读顺序）；宽屏时移到左侧固定栏。
+   minmax(0,1fr) + min-width:0 是关键：grid 子项的默认最小宽度是 auto（= min-content），
+   一个长代码行/长公式就会把整条轨道撑宽、正文被推出屏幕（2026-12 体检：390px 下
+   46 篇里 39 篇越界）。让子项可以缩到 0，内部由 pre/table 自己横向滚动。 */
+.entry-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s6);
+}
+.entry-body > * { min-width: 0; }
+
+.toc {
+  border: var(--bw) solid var(--line);
+  background: var(--panel);
+  padding: var(--s4);
+}
+.toc-title {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: var(--ls-label);
+  color: var(--fg-faint);
+  margin-bottom: var(--s3);
+}
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0; }
+.toc a {
+  display: block;
+  padding: 3px 0 3px var(--s3);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg-mute);
+  border-left: var(--bw) solid var(--line);
+  transition: var(--tr-ui);
+}
+.toc a:hover { color: var(--acc-text); border-left-color: var(--acc); }
+.toc-h3 a { padding-left: var(--s5); font-size: 12px; }
+
+.entry-tags {
+  max-width: 74ch;
+  margin-top: var(--s7);
+  padding-top: var(--s5);
+  border-top: var(--bw) solid var(--line);
+}
+.entry-back { max-width: 74ch; margin-top: var(--s6); }
+.tag-sm { font-size: 12px; }
+
+@media (min-width: 1080px) {
+  .entry-body {
+    grid-template-columns: 210px minmax(0, 1fr);
+    align-items: start;
+  }
+  /* 长目录（如 LC34 约 1018px）限制在一屏内并独立滚动，不把正文顶走 */
+  .toc {
+    position: sticky;
+    top: calc(var(--nav-h) + var(--s5));
+    max-height: calc(100vh - var(--nav-h) - var(--s5) * 2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+/* ───────────────────────── 正文排版 ─────────────────────────
+   行高按 SPEC：正文 1.6（不是 1.75/1.85 那种"舒适阅读"值），标题 1。
+   标题用展示型负字距。 */
+.prose {
+  max-width: 74ch;
+  min-width: 0;
+  font-size: 16px;
+  line-height: var(--lh-body);
+  color: var(--fg-dim);
+  /* 长单词/长标识符按需折行：只影响「一行放不下一个不可断词」的情况 */
+  overflow-wrap: anywhere;
+}
+.prose h2, .prose h3, .prose h4 {
+  font-family: var(--font-display);
+  color: var(--fg);
+  letter-spacing: var(--ls-display);
+  line-height: var(--lh-tight);
+  margin: 2em 0 .6em;
+  padding-left: 12px;
+  /* 左侧粗条：SPEC 里官网原文是 border-left:.5rem solid #18d1ff */
+  border-left: 4px solid var(--acc);
+}
+.prose h2 { font-size: 25px; }
+.prose h3 { font-size: 20px; border-left-color: var(--acc2); }
+.prose h4 { font-size: 17px; border-left-color: var(--line); }
+.prose a {
+  color: var(--acc2);
+  border-bottom: 1px solid color-mix(in srgb, var(--acc2) 40%, transparent);
+}
+.prose a:hover { border-bottom-color: var(--acc2); }
+.prose strong { color: var(--fg); }
+.prose ul, .prose ol { padding-left: 1.3em; }
+.prose li { margin: .35em 0; }
+.prose li::marker { color: var(--acc); }
+.prose blockquote {
+  margin: 1.4em 0;
+  padding: var(--s3) var(--s4);
+  border-left: 4px solid var(--acc);
+  background: var(--panel);
+  color: var(--fg-dim);
+}
+.prose blockquote p:last-child { margin-bottom: 0; }
+.prose code {
+  font-family: var(--font-mono);
+  font-size: .88em;
+  background: var(--panel-2);
+  border: var(--bw) solid var(--line-soft);
+  padding: 1px 5px;
+  color: var(--acc-text);
+}
+.prose pre {
+  margin: 1.4em 0;
+  padding: var(--s4);
+  /* 背景与前景由 Shiki css-variables 主题的行内样式给出（见 tokens.css 的 --astro-code-*），
+     这里只补边框与尺寸，不覆盖颜色 —— 否则代码块会与全站配色分叉。 */
+  border: var(--bw) solid var(--line);
+  border-left: 4px solid var(--acc2);
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.7;
+}
+/* color 用 inherit：Shiki 把每个 token 的颜色放在 span 的行内样式上，
+   若这里强制 --fg，纯文本片段会与注释/关键字脱节 */
+.prose pre code { background: none; border: 0; padding: 0; color: inherit; }
+/* 宽表格独立横滚，不撑宽正文容器（display:block 让 table 自己成为滚动容器） */
+.prose table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-collapse: collapse;
+  margin: 1.4em 0;
+  font-size: 14px;
+}
+.prose th, .prose td {
+  border: var(--bw) solid var(--line);
+  padding: var(--s2) var(--s3);
+  text-align: left;
+}
+.prose th {
+  background: var(--panel);
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--fg);
+  letter-spacing: var(--ls-hud);
+}
+.prose hr {
+  border: 0;
+  height: 4px;
+  background: var(--rainbow);
+  margin: 2.4em 0;
+}
+.prose img { margin: 1.4em 0; border: var(--bw) solid var(--line); }
+
+/* ── 数学公式（KaTeX） ──────────────────────────────────────
+   行内公式只需微调字号；块级公式在窄屏上必须能横向滚动，
+   否则一个长公式会把整页撑宽，页面出现横向滚动条。 */
+.prose .katex { font-size: 1.05em; }
+.prose .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--s2) 0;
+  margin: 1.4em 0;
+}
+.prose .katex-display > .katex { font-size: 1.15em; }
+/* 公式写错时（rehype-katex 的 throwOnError: false）标红提示，而不是整页构建失败 */
+.prose .katex-error { color: var(--c-err); }
+
+/* ───────────────────────── 动画 ─────────────────────────
+   扫描闪烁 —— 官网原文 @keyframes flashing            */
+@keyframes flash-in {
+  0%   { opacity: 0; }
+  10%  { opacity: .5; }
+  11%  { opacity: 0; }
+  20%  { opacity: .5; }
+  21%  { opacity: 0; }
+  40%  { opacity: .5; }
+  41%  { opacity: 0; }
+  100% { opacity: 1; }
+}
+.flash-in { animation: flash-in 1s ease-out forwards; }
+
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: none; }
+}
+.slide-in { animation: slide-in var(--t-slow) var(--ease) both; }
+
+@keyframes blink { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+.blink { animation: blink 1.6s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+}
+
+/* ───────────────────────── 响应式 ───────────────────────── */
+@media (max-width: 720px) {
+  :root { --s8: 40px; --s7: 32px; --nav-h: 76px; }
+
+  .bg-deco::after { left: 8px; right: 8px; }
+  /* 阅读页的网格底纹压淡一档，正文更好读 */
+  body:has(.prose) .bg-deco::before { opacity: .32; }
+
+  .shell { padding: 0 var(--s4); }
+
+  /* 手机导航改成两行：品牌 + 主题在上一行，五个栏目在下一行。
+     以前 .theme-sw 直接 display:none、导航横滑也没提示 —— 关于和主题入口都容易找不到。 */
+  .nav-inner {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 var(--s3);
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .brand-sub { display: none; }
+  .brand { flex: 1 1 auto; }
+  .theme-sw { display: flex; }
+  .theme-sw button { padding: 4px 7px; font-size: 9px; }
+  .nav-links {
+    order: 3;
+    flex: 1 0 100%;
+    margin-left: 0;
+    gap: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    /* 只在真的横滑溢出时，最右侧 16px 渐隐作为提示（内容放得下时那 16px 是 padding） */
+    padding-right: 16px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a { padding: 4px 7px; font-size: 12px; letter-spacing: .02em; }
+
+  /* 手机上的长目录同样限制高度并独立滚动，不把正文顶出一屏 */
+  .toc ol { max-height: min(46vh, 360px); overflow-y: auto; overscroll-behavior: contain; }
+
+  /* 首页四个统计：两行两列，避免在窄屏挤成一条或折得乱七八糟 */
+  .stat-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { min-width: 0; border-right: 0; border-bottom: var(--bw) solid var(--line); }
+  .stat:nth-child(odd) { border-right: var(--bw) solid var(--line); }
+  .stat:nth-last-child(-n + 2) { border-bottom: 0; }
+
+  .footer-inner { flex-direction: column; align-items: flex-start; gap: var(--s2); }
+}

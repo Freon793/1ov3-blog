@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import site from '../data/site.json';
+
+const nf = site.notFound;
+
+/**
+ * 404 = 「SIGNAL LOST」。
+ * 沿用首页的 HUD 骨架（框线 + 幽灵大数字），让错误页也在同一套视觉语言里，
+ * 而不是一个孤立的空白页。幽灵数字用真正的 404，不另造编号。
+ */
+---
+
+<BaseLayout title="404" description={nf.lede}>
+  <section class="shell section lost">
+    <div class="lost-ghost" aria-hidden="true">404</div>
+
+    {/* SPEC 的闪烁类动画在官网用于状态提示，这里用于"信号中断"的语义 */}
+    <div class="hud lost-label" data-reveal>
+      <span class="lost-blip" aria-hidden="true"></span>
+      {nf.eyebrow}
+    </div>
+
+    <h1 class="lost-title" data-reveal="left" data-delay="1">
+      {nf.titlePrefix}<span class="hl">{nf.titleHighlight}</span>{nf.titleSuffix}
+    </h1>
+
+    <p class="lost-lede" data-reveal data-delay="2">{nf.lede}</p>
+
+    <div class="lost-actions" data-reveal data-delay="3">
+      <a href="/" class="btn">{nf.btnHome}</a>
+      <a href="/posts/" class="btn btn-ghost">{nf.btnPosts}</a>
+    </div>
+
+    <div class="rainbow lost-rule" data-reveal="clip" aria-hidden="true"></div>
+  </section>
+</BaseLayout>

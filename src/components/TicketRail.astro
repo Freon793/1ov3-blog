@@ -1,0 +1,77 @@
+---
+/**
+ * 首页票根带 —— 横向缓慢自动滚动的票根条
+ *
+ * 为什么不是网格：票根本身是横长的实物感元素，一排四张一张张列举会占掉整屏纵向空间；
+ * 做成一条缓慢移动的带子，既保留"票根"的物件感，又只占一行高度。
+ *
+ * 只渲染前 max 张（由 index.astro 传入），其余的点进相册再看 —— 首页是入口不是列表。
+ *
+ * 交互（拖拽 / 箭头 / 自动滚动）都在 motion.js 的 initTicketRail() 里，
+ * 不写组件内联 <script>：内联脚本在 ClientRouter 换页后不会重跑（本项目踩过一次）。
+ * 没有 JS 时就是一条可以原生横向滑动的带子，内容完整可见。
+ */
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Ticket {
+  href: string;
+  card: ImageMetadata;
+  alt: string;
+  title: string;
+  index: string;
+}
+
+interface Props {
+  tickets: Ticket[];
+  /** 最多展示几张（其余的进相册看） */
+  max?: number;
+  /** 自动缓慢滚动（prefers-reduced-motion 时脚本会自动关掉） */
+  autoScroll?: boolean;
+}
+
+const { tickets, max = 6, autoScroll = true } = Astro.props;
+const shown = tickets.slice(0, max);
+const hidden = Math.max(0, tickets.length - shown.length);
+---
+
+<div class="rail" data-rail data-rail-auto={autoScroll ? 'true' : 'false'}>
+  <div class="rail-viewport" data-rail-viewport>
+    <ul class="rail-track" data-rail-track>
+      {
+        shown.map((t) => (
+          <li class="rail-item">
+            <a class="ticket" href={t.href}>
+              <span class="ticket-face">
+                <Image
+                  src={t.card}
+                  alt={t.alt}
+                  widths={[300, 460, 640]}
+                  sizes="(max-width: 700px) 78vw, 300px"
+                  quality={60}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </span>
+              <span class="ticket-hud">
+                <em>{t.index}</em>
+                <span>{t.title}</span>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+
+  <div class="rail-hud">
+    <span class="rail-count">
+      {String(tickets.length).padStart(2, '0')} ITEMS
+      {hidden > 0 && <span> · 点开看全部</span>}
+    </span>
+    <span class="rail-nav">
+      <button type="button" class="rail-arrow" data-rail-prev aria-label="上一张">←</button>
+      <button type="button" class="rail-arrow" data-rail-next aria-label="下一张">→</button>
+    </span>
+  </div>
+</div>

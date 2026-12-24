@@ -1,0 +1,127 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CardGrid from '../../components/islands/CardGrid.tsx';
+import site from '../../data/site.json';
+import { PLATFORMS, platformOf, problemNumber } from '../../utils/solutions';
+
+const cfg = site.sections.solutions;
+
+const entries = (await getCollection('solutions'))
+  .filter((e) => !e.data.draft)
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+
+/** 日期在这里格式化后传给岛，避免把日期逻辑搬进 JS bundle */
+const fmt = (d: Date) =>
+  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+/** 平台分栏只列真的有题的平台（空的平台留着只会让人点进去看到空白） */
+const tabs = PLATFORMS.map((p) => ({
+  ...p,
+  n: entries.filter((e) => e.data.platform === p.key).length,
+})).filter((p) => p.n > 0);
+
+const cards = entries.map((e, i) => {
+  const p = platformOf(e.data.platform);
+  /* 题号缺失时输出空串而不是 Number.MAX_SAFE_INTEGER：客户端据此把无编号项
+     统一排到分组末尾（升序/降序都一样），而不是在降序时冒到最前。 */
+  const num = problemNumber(e.data.problem);
+  return {
+    href: `/solutions/${e.id}/`,
+    index: i + 1,
+    kind: cfg.cardKind,
+    title: e.data.title,
+    summary: e.data.summary,
+    date: fmt(e.data.date),
+    meta: [p.label, e.data.problem, e.data.difficulty].filter(Boolean) as string[],
+    /* 筛选/排序用的机器可读属性 —— 由 motion.js 的 initSolutions() 读取。
+       注意键名要带上 `data-` 前缀：这些会原样 spread 到 DOM 上，
+       写成 platform 渲染出来就是 platform="luogu" 这种裸属性（React 不会自动补前缀）。
+       搜索用的一整串在这里就拼好并小写化，客户端只做一次 indexOf，
+       不把标题/标签/题号再各写一遍匹配逻辑。 */
+    data: {
+      'data-platform': p.key,
+      'data-rank': String(PLATFORMS.findIndex((x) => x.key === p.key)),
+      'data-num': num === Number.MAX_SAFE_INTEGER ? '' : String(num),
+      'data-ts': String(e.data.date.valueOf()),
+      'data-text': [
+        e.data.title,
+        e.data.problem,
+        p.label,
+        e.data.difficulty,
+        ...(e.data.tags ?? []),
+        e.data.summary ?? '',
+      ]
+        .join(' ')
+        .toLowerCase(),
+    },
+  };
+});
+---
+
+<BaseLayout title={cfg.listTitle}>
+  <section class="shell section">
+    <div class="section-head sweep-line" data-reveal>
+      <h2 class="section-title">
+        <small>{cfg.listSub}</small>
+        {cfg.listTitle}
+      </h2>
+      <span class="hud"><span data-solutions-count>{String(entries.length).padStart(2, '0')}</span> {site.entry.itemSuffix}</span>
+    </div>
+
+    <p style="color:var(--fg-dim); max-width:62ch; margin:0 0 var(--s6);" data-reveal data-delay="1">{cfg.lede}</p>
+
+    {/*
+      筛选栏。SSR 输出的是「全部平台 · 时间倒序」的完整列表，
+      所以**没有 JS 时这里就是原来那个静态列表**（工具栏由 BaseLayout 的
+      <noscript> 整块藏掉，不留一排按下去没反应的按钮）；有 JS 时 motion.js 才接管重排。
+
+      平台按钮与排序选项都不在 JS 里再写一遍：initSolutions() 直接从这些元素上
+      读可用取值，所以加平台只改 utils/solutions.ts 与这里。
+    */}
+    <div class="sol-tools" data-solutions-tools data-reveal data-delay="2">
+      <div class="sol-tabs" role="group" aria-label="按平台筛选">
+        <button type="button" class="sol-tab is-on" data-sol-platform="all" aria-pressed="true">
+          全部 <em>{String(entries.length).padStart(2, '0')}</em>
+        </button>
+        {
+          tabs.map((p) => (
+            <button type="button" class="sol-tab" data-sol-platform={p.key} aria-pressed="false">
+              {p.label} <em>{String(p.n).padStart(2, '0')}</em>
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="sol-fields">
+        <label class="sol-field sol-search">
+          <span class="sol-k">搜索</span>
+          <input type="search" id="sol-q" placeholder="题号 / 标题 / 标签" autocomplete="off" />
+        </label>
+        <label class="sol-field">
+          <span class="sol-k">排序</span>
+          <select id="sol-sort">
+            <option value="date-desc">时间 ↓</option>
+            <option value="date-asc">时间 ↑</option>
+            <option value="num-asc">题号 ↑</option>
+            <option value="num-desc">题号 ↓</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div data-solutions>
+      {
+        entries.length > 0 ? (
+          /* 水合门控：只有真有指针悬停、且未开启减少动效的设备才加载 React + Framer Motion。
+             卡片 HTML 已由 SSR 输出，触屏与无 JS 环境看到的列表完全一致，只是没有倾斜与聚光。 */
+          <CardGrid items={cards} client:media="(any-hover: hover) and (prefers-reduced-motion: no-preference)" />
+        ) : (
+          <p class="hud">{cfg.empty}</p>
+        )
+      }
+    </div>
+
+    <p class="hud" data-solutions-empty hidden>没有符合条件的题解 —— 换个平台或者清空搜索词试试。</p>
+  </section>
+</BaseLayout>

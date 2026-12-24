@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+import ListPage from '../../components/ListPage.astro';
+import site from '../../data/site.json';
+
+const cfg = site.sections.essays;
+const essays = (await getCollection('essays'))
+  .filter((e) => !e.data.draft)
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+
+const items = essays.map((p) => ({
+  href: `/essays/${p.id}/`,
+  title: p.data.title,
+  summary: p.data.summary,
+  date: p.data.date,
+  meta: p.data.tags.slice(0, 3),
+}));
+---
+
+<ListPage
+  title={cfg.listTitle}
+  sub={cfg.listSub}
+  kind={cfg.cardKind}
+  items={items}
+  lede={cfg.lede}
+  empty={cfg.empty}
+/>

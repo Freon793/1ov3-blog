@@ -1,0 +1,239 @@
+---
+/**
+ * 相册页（一次行程一页）
+ *
+ * 结构：门票头图 → 大图浏览（照片↔插画「显影切换」）→ 胶片条 → 正文 → lightbox
+ *
+ * 为什么大图不在 HTML 里写死 16 个 <img>：
+ *   8 个场景 × 2 个版本 = 16 张 1400px 大图，首屏只该付 1 张的钱。
+ *   所以场景 URL 走 JSON 载荷，由 motion.js 的 initAlbum() 按需换 src。
+ *   静态部分（门票、胶片条缩略图）才用 <Image> 直接输出。
+ *
+ * 交互全部挂在 motion.js 上（不是组件内联 <script>）：
+ *   组件内联脚本在 ClientRouter 换页后**不会重新执行** —— 这个坑本项目踩过一次
+ *   （主题切换按钮在导航后失灵）。motion.js 每次 astro:page-load 都会重跑。
+ */
+import { getImage } from 'astro:assets';
+import { Image } from 'astro:assets';
+import BaseLayout from './BaseLayout.astro';
+import type { ImageMetadata } from 'astro';
+
+interface Photo {
+  src: ImageMetadata;
+  ink?: ImageMetadata;
+  card?: ImageMetadata;
+  alt: string;
+  title: string;
+  caption?: string;
+}
+
+interface Props {
+  title: string;
+  summary?: string;
+  date: Date;
+  location?: string;
+  tags?: string[];
+  ticket?: ImageMetadata;
+  photos: Photo[];
+  slug: string;
+}
+
+const { title, summary, date, location, tags = [], ticket, photos, slug } = Astro.props;
+
+const fmt = (d: Date) =>
+  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * 大图规格：900px 宽 + quality 66。
+ *
+ * 为什么从 1400 降下来（实测数据，2026-10）：
+ *   线上单张大图 190–548KB，从 Cloudflare 取一次要 **3.2–7.0 秒**（HIT 也慢 ——
+ *   瓶颈是跨境链路那 ~100KB/s，不是源站）。用户点胶片条时正文瞬间更新、
+ *   新图要等好几秒，看起来就像"点了没反应、主图不变"。
+ *
+ * 900/q66 的依据（用 sharp 逐张量过，不是拍的）：
+ *   最重的 04-fu-stone 379KB → 约 230KB，其余多在 100–160KB；
+ *   而桌面端图片的**实际显示尺寸只有约 530px 宽**（78vh 高 × 3:4），
+ *   手机端约 356px —— 900px 仍有 1.7× 余量，画质损失看不出来。
+ *   再配合 motion.js 里的相邻图预加载，切图基本是即时的。
+ *
+ * ⚠️ getImage() 是 **async** 的（astro/dist/assets/internal.js: `async function getImage`）。
+ * 早先这里漏了 await，`getImage(...).src` 直接是 undefined，后果是"看起来什么都没坏"的
+ * 静默失败：页面里的 <img> 连 src 都没有、JSON 载荷里的 big/ink 被 JSON.stringify 丢掉。
+ * 所以 verify-article.mjs 现在专门断言相册页有大图 src、载荷里每条都有 big。
+ */
+const BIG_WIDTH = 900;
+const BIG_QUALITY = 66;
+
+async function optimize(m: ImageMetadata, width: number) {
+  const out = await getImage({ src: m, width, quality: BIG_QUALITY, format: 'webp' });
+  // Astro 会按请求的宽度放大/缩小，所以输出宽度就是请求宽度，高度按原始比例算
+  return { src: out.src, width, height: Math.round((width * m.height) / m.width) };
+}
+
+const scenes = await Promise.all(
+  photos.map(async (p, i) => {
+    const ph = await optimize(p.src, BIG_WIDTH);
+    const ik = p.ink ? await optimize(p.ink, BIG_WIDTH) : null;
+    return {
+      n: String(i + 1).padStart(2, '0'),
+      big: ph.src,
+      bigW: ph.width,
+      bigH: ph.height,
+      ink: ik ? ik.src : null,
+      inkW: ik ? ik.width : ph.width,
+      inkH: ik ? ik.height : ph.height,
+      alt: p.alt,
+      title: p.title,
+      caption: p.caption ?? '',
+    };
+  }),
+);
+
+const hasInk = photos.some((p) => p.ink);
+---
+
+<BaseLayout title={title} description={summary}>
+  <article class="album" data-album data-slug={slug}>
+    <header class="shell album-head">
+      <div class="album-eyebrow hud">ALBUM · {String(photos.length).padStart(2, '0')} ITEMS</div>
+
+      <div class="album-head-grid">
+        <div>
+          <h1 class="album-title" data-reveal="left">{title}</h1>
+          {
+            summary && (
+              <p class="album-lede" data-reveal data-delay="1">
+                {summary}
+              </p>
+            )
+          }
+          {
+            tags.length > 0 && (
+              <div class="album-tags" data-reveal data-delay="2">
+                {tags.map((t) => (
+                  <span class="tag">{t}</span>
+                ))}
+              </div>
+            )
+          }
+        </div>
+
+        {
+          ticket && (
+            <figure class="album-ticket" data-reveal="clip">
+              <Image src={ticket} alt={`${title} 的门票`} widths={[460, 800]} sizes="(max-width: 900px) 80vw, 360px" />
+              <figcaption class="hud">ENTRANCE TICKET</figcaption>
+            </figure>
+          )
+        }
+      </div>
+
+      <div class="spec-grid album-spec" data-reveal>
+        <div class="spec">
+          <div class="spec-k">Location</div>
+          <div class="spec-v">{location ?? '—'}</div>
+        </div>
+        <div class="spec">
+          <div class="spec-k">Date</div>
+          <div class="spec-v">{fmt(date)}</div>
+        </div>
+        <div class="spec">
+          <div class="spec-k">Photos</div>
+          <div class="spec-v">{photos.length} 张</div>
+        </div>
+        <div class="spec">
+          <div class="spec-k">Shot / Ink</div>
+          <div class="spec-v">{hasInk ? '实拍 + 插画' : '实拍'}</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ═══ 大图浏览：照片 ↔ 插画 显影切换 ═══ -->
+    <section class="shell viewer" aria-label="照片浏览">
+      <div class="viewer-stage">
+        {/*
+          viewer-canvas 让盒子**贴合图片比例**：之前照片是 width:100% + max-height，
+          于是竖图被塞进一个横盒子（实测盒子 1050×706 而图是 1400×1867），
+          object-fit: contain 在两侧留出大片黑边。现在照片在流内决定盒子大小，
+          插画层 absolute 铺满同一个盒子。
+        */}
+        <div class="viewer-canvas">
+          <img
+            class="viewer-img"
+            data-photo
+            src={scenes[0].big}
+            width={scenes[0].bigW}
+            height={scenes[0].bigH}
+            alt={scenes[0].alt}
+          />
+          <img class="viewer-img-ink" data-ink alt="" aria-hidden="true" data-empty="1" />
+        </div>
+
+        <div class="viewer-hud">
+          <span data-index>{scenes[0].n}</span>
+          <span class="viewer-hud-sep">/</span>
+          <span>{String(photos.length).padStart(2, '0')}</span>
+        </div>
+
+        {/* 切图时新图要下载（跨境链路约 100KB/s），不给提示会误以为"点了没反应" */}
+        <span class="viewer-loading" data-loading hidden>LOADING</span>
+        <div class="viewer-tools">
+          {
+            hasInk && (
+              <button type="button" class="viewer-btn" data-toggle aria-pressed="false">
+                <span data-toggle-label>显影 · 看插画</span>
+              </button>
+            )
+          }
+          <button type="button" class="viewer-btn" data-zoom>放大</button>
+        </div>
+      </div>
+
+      <div class="viewer-caption">
+        <span class="viewer-scene" data-scene-title>{photos[0].title}</span>
+        <span class="viewer-note" data-caption>{photos[0].caption ?? ''}</span>
+      </div>
+
+      <!-- 胶片条：换图不跳页 -->
+      <ol class="filmstrip" data-strip>
+        {
+          photos.map((p, i) => (
+            <li>
+              <button type="button" data-goto={String(i)} aria-current={i === 0 ? 'true' : undefined}>
+                <Image
+                  src={p.src}
+                  alt={p.title}
+                  widths={[160, 260]}
+                  sizes="120px"
+                  loading={i < 4 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+                <span class="filmstrip-n">{String(i + 1).padStart(2, '0')}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <div class="shell album-body prose" data-reveal>
+      <slot />
+    </div>
+  </article>
+
+  <!-- 场景数据：脚本据此换图；不含 <img>，不会产生额外请求 -->
+  <script type="application/json" id="album-data" set:html={JSON.stringify(scenes)} />
+
+  <!-- 全屏查看：原生 <dialog>，不引第三方库 -->
+  <dialog class="lightbox" data-lightbox>
+    <button type="button" class="lightbox-close" data-close aria-label="关闭">×</button>
+    <button type="button" class="lightbox-nav lightbox-prev" data-prev aria-label="上一张">‹</button>
+    <img data-lightbox-img alt="" />
+    <button type="button" class="lightbox-nav lightbox-next" data-next aria-label="下一张">›</button>
+    <div class="lightbox-hud">
+      <span data-lightbox-title></span>
+      <span data-lightbox-count></span>
+    </div>
+  </dialog>
+</BaseLayout>

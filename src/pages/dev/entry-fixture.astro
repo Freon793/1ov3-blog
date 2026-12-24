@@ -1,0 +1,32 @@
+---
+/**
+ * 文章详情版式测试夹具 —— /dev/entry-fixture/
+ *
+ * 公开内容里的排版样稿已转为草稿/移出内容集合，但 verify-pages 仍需要一篇
+ * 带目录、代码块与公式的文章来核对 EntryLayout 的契约。所以把样稿放进
+ * tests/fixtures，经独立的 fixtures 集合在这里渲染。
+ *
+ * 该页不进 sitemap（astro.config 的 filter 排除了 /dev/），并带全站 noindex。
+ */
+import { getEntry, render } from 'astro:content';
+import EntryLayout from '../../layouts/EntryLayout.astro';
+import { readingMinutes } from '../../utils/text';
+
+const entry = await getEntry('fixtures', 'typography-showcase');
+if (!entry) throw new Error('缺少 tests/fixtures/typography-showcase.md（文章版式测试夹具）');
+const { Content, headings } = await render(entry);
+const d = entry.data;
+---
+
+<EntryLayout
+  title={d.title}
+  summary={d.summary}
+  date={d.date}
+  updated={d.updated}
+  kind="FIXTURE"
+  tags={d.tags}
+  headings={headings}
+  readingMin={readingMinutes(entry.body)}
+>
+  <Content />
+</EntryLayout>

@@ -1,0 +1,84 @@
+---
+import { getEntry, render } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import site from '../data/site.json';
+
+const entry = await getEntry('pages', 'about');
+if (!entry) throw new Error('缺少 src/content/pages/about.md');
+
+const { Content } = await render(entry);
+const d = entry.data;
+const a = site.about;
+
+/**
+ * 关于页 = 「干员档案 / PERSONNEL FILE」。
+ *
+ * 刻意不做能力雷达图：雷达需要数值维度，而 specs 里全是硬件字符串
+ * （Hostname / CPU / Memory…）。为了填满图表而编造熟练度数字，
+ * 会让页面显得空洞 —— 宁可把真实数据用 1px 数据网格做扎实。
+ * 若日后想加雷达，先往 frontmatter 里加真实的数值字段，再实现图表。
+ */
+---
+
+<BaseLayout title={d.title} description={d.lede}>
+  <section class="shell section dossier">
+    <header class="dossier-head">
+      {/* 幽灵章节编号：SPEC 的水印大数字语言 —— 编号与导航一致（05 ABOUT） */}
+      <div class="dossier-ghost" aria-hidden="true">05</div>
+
+      <div class="hud dossier-label" data-reveal>{d.hudLabel ?? a.hudLabel}</div>
+
+      <h1 class="dossier-title" data-reveal="left" data-delay="1">{d.title}</h1>
+
+      {
+        d.lede && (
+          <p class="dossier-lede" data-reveal data-delay="2">
+            {d.lede}
+          </p>
+        )
+      }
+
+      <div class="rainbow dossier-rule" data-reveal="clip" aria-hidden="true"></div>
+    </header>
+
+    {/* 档案数据表：靠 1px 描边分隔，不是靠 gap —— 官网的 1px 网格语言 */}
+    {
+      d.specs.length > 0 && (
+        <div class="spec-grid" data-reveal>
+          {d.specs.map((s) => (
+            <div class="spec">
+              <div class="spec-k">{s.k}</div>
+              <div class="spec-v">{s.v}</div>
+              {s.s && <div class="spec-s">{s.s}</div>}
+            </div>
+          ))}
+        </div>
+      )
+    }
+
+    <div class="dossier-body">
+      <div class="prose" data-reveal data-delay="1">
+        <Content />
+      </div>
+    </div>
+
+    {/* 联系方式（来自站点设置） */}
+    {
+      site.social.length > 0 && (
+        <div class="dossier-contact" data-reveal>
+          <div class="hud dossier-label">{a.contactTitle}</div>
+          <ul class="contact-list">
+            {site.social.map((s) => (
+              <li>
+                <span class="contact-name">{s.name}</span>
+                <a href={s.url} target="_blank" rel="noopener">
+                  {s.url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

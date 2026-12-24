@@ -1,0 +1,29 @@
+---
+import { getCollection, render } from 'astro:content';
+import EntryLayout from '../../layouts/EntryLayout.astro';
+import { readingMinutes } from '../../utils/text';
+
+export async function getStaticPaths() {
+  const essays = await getCollection('essays', ({ data }) => !data.draft);
+  return essays.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+---
+
+<EntryLayout
+  title={entry.data.title}
+  summary={entry.data.summary}
+  date={entry.data.date}
+  updated={entry.data.updated}
+  kind="ESSAYS"
+  tags={entry.data.tags}
+  headings={headings}
+  readingMin={readingMinutes(entry.body)}
+>
+  <Content />
+</EntryLayout>

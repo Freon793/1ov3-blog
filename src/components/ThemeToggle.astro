@@ -1,0 +1,17 @@
+---
+/**
+ * 昼夜模式切换
+ * 用 NIGHT / DAY 两段式（而不是太阳月亮图标）—— 更贴合方舟/终末地的 HUD 语言
+ *
+ * ⚠️ 这里刻意**不放内联 <script>**。
+ * 加了 ClientRouter 之后，导航时 body 会被整体替换，而内联脚本不会重新执行 ——
+ * 于是新页面上的按钮**没有任何监听器**，切换在第一次导航后就静默失效。
+ * 绑定逻辑改放在 motion.js 的 initThemeToggle()：那里有完整的清理/重建机制，
+ * 每次 astro:page-load 都会重新绑定。
+ */
+---
+
+<div class="theme-sw" role="group" aria-label="昼夜模式切换">
+  <button type="button" data-theme-set="dark" title="夜间模式">NIGHT</button>
+  <button type="button" data-theme-set="light" title="日间模式">DAY</button>
+</div>

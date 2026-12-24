@@ -1,0 +1,39 @@
+node_modules/
+dist/
+.astro/
+.output/
+.admin.json
+# 后台保存「站点文案」时自动留的上一版备份。
+# 必须 ignore：否则它在服务器工作树里就是一个未跟踪文件，
+# 每次 deploy 的"脏树检查"都会因此把部署拦下来。
+src/data/site.json.bak
+.env
+.env.*
+!.env.example
+*.token
+*.secret
+public/uploads/
+src/content/**/uploads/
+uploads/
+*.log
+.DS_Store
+Thumbs.db
+.hugo_build.lock
+
+spec-cache/
+
+# 仅供本机使用的运维资料、配置、临时导出
+/.local/
+.admin.json.*
+*.pem
+*.key
+*.p12
+*.bundle
+*.tgz
+*.bak
+*.tsbuildinfo
+.idea/
+.vscode/
+coverage/
+playwright-report/
+test-results/

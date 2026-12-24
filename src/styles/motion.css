@@ -1,0 +1,442 @@
+/* ══════════════════════════════════════════════════════════════
+   动效层 —— 参考鹰角官网的交互语言
+   ══════════════════════════════════════════════════════════════ */
+
+/* ─────────── 1. 滚动进入视口（IntersectionObserver 驱动） ─────────── */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity .65s var(--ease),
+    transform .65s var(--ease),
+    clip-path .7s var(--ease);
+  will-change: opacity, transform;
+}
+[data-reveal='left']  { transform: translateX(-26px); }
+[data-reveal='right'] { transform: translateX(26px); }
+[data-reveal='scale'] { transform: scale(.96); }
+[data-reveal='clip'] {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0 100% 0 0);
+}
+[data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0 0 0 0);
+}
+/* 级联延迟 */
+[data-reveal][data-delay='1'] { transition-delay: .08s; }
+[data-reveal][data-delay='2'] { transition-delay: .16s; }
+[data-reveal][data-delay='3'] { transition-delay: .24s; }
+[data-reveal][data-delay='4'] { transition-delay: .32s; }
+[data-reveal][data-delay='5'] { transition-delay: .40s; }
+[data-reveal][data-delay='6'] { transition-delay: .48s; }
+
+/* ─────────── 2. 背景：网格缓慢漂移 ─────────── */
+@keyframes grid-drift {
+  from { background-position: 0 0; }
+  to   { background-position: 0 -240px; }
+}
+.bg-deco::before { animation: grid-drift 90s linear infinite; }
+
+/* ─────────── 2b. 右侧垂直刻度尺（随滚动填充） ───────────
+   替代原来那条全屏循环扫描线 —— 那个和用户操作无关，看久了很单调。
+   刻度尺由滚动驱动，是「你在操作」的反馈。 */
+.scroll-ruler {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .5s var(--ease);
+}
+.scroll-ruler.is-ready { opacity: 1; }
+
+.scroll-ruler-track {
+  position: relative;
+  width: 26px;
+  height: min(44vh, 360px);
+  border-right: var(--bw) solid var(--line);
+  /* 每 12px 一道刻度，靠右侧 10px */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--line) 0,
+    var(--line) 1px,
+    transparent 1px,
+    transparent 12px
+  );
+  background-size: 11px 100%;
+  background-repeat: no-repeat;
+  background-position: right top;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%);
+}
+.scroll-ruler-fill {
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  width: 2px;
+  height: 0;
+  background: var(--acc);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--acc) 70%, transparent);
+}
+.scroll-ruler-head {
+  position: absolute;
+  right: -4px;
+  width: 9px;
+  height: 2px;
+  background: var(--acc2);
+  box-shadow: 0 0 8px var(--acc2);
+  bottom: 0;
+}
+.scroll-ruler-pct {
+  font-family: var(--font-hud);
+  font-size: 9px;
+  letter-spacing: .14em;
+  color: var(--fg-faint);
+}
+
+/* ─────────── 2c. 区块进入时的单次扫描光带 ───────────
+   绑在滚动上：每次有新区块进入视口扫一次，扫完就消失，不循环。 */
+.sweep-line { position: relative; }
+.sweep-line::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--acc) 40%, var(--acc2) 70%, transparent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+}
+.sweep-line.is-in::after { animation: sweep-x .95s var(--ease); }
+@keyframes sweep-x {
+  0%   { transform: scaleX(0); transform-origin: left center; opacity: 1; }
+  45%  { transform: scaleX(1); transform-origin: left center; opacity: 1; }
+  46%  { transform-origin: right center; }
+  100% { transform: scaleX(0); transform-origin: right center; opacity: 0; }
+}
+
+/* ─────────── 3. 跑马灯（鹰角官网的滚动信息条） ─────────── */
+.ticker {
+  position: relative;
+  overflow: hidden;
+  border-top: var(--bw) solid var(--line);
+  border-bottom: var(--bw) solid var(--line);
+  background: var(--panel);
+  height: 38px;
+  display: flex;
+  align-items: center;
+}
+.ticker-track {
+  display: flex;
+  gap: 3rem;
+  white-space: nowrap;
+  animation: ticker-move 42s linear infinite;
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--fg-mute);
+}
+@keyframes ticker-move {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.ticker:hover .ticker-track { animation-play-state: paused; }
+.ticker-item { display: inline-flex; align-items: center; gap: .6rem; }
+.ticker-item::before {
+  content: '';
+  width: 5px; height: 5px;
+  background: var(--acc);
+  flex-shrink: 0;
+}
+.ticker-item:nth-child(even)::before { background: var(--acc2); }
+
+/* ─────────── 4. 卡片扫描高光 ─────────── */
+.card-scan { position: relative; overflow: hidden; }
+.card-scan::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 34%;
+  left: 0;
+  transform: translateX(-160%);
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    transparent,
+    color-mix(in srgb, var(--acc) 14%, transparent),
+    transparent);
+}
+.card:hover .card-scan::after { animation: card-scan .75s var(--ease); }
+@keyframes card-scan {
+  to { transform: translateX(360%); }
+}
+
+/* ─────────── 5. 打字机光标 ─────────── */
+.type-cursor::after {
+  content: '█';
+  color: var(--acc);
+  margin-left: 2px;
+  animation: blink 1s steps(1) infinite;
+}
+.type-cursor.is-done::after { animation: blink 1.2s steps(1) infinite; }
+
+/* ─────────── 6. 顶部滚动进度条 ─────────── */
+.scroll-progress {
+  position: fixed;
+  top: 0; left: 0;
+  height: 2px;
+  width: 0;
+  z-index: 120;
+  background: var(--acc);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 70%, transparent);
+  transition: width .1s linear;
+}
+
+/* ─────────── 7. 启动动画（每次会话只播一次） ─────────── */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  /* 启动层跟随主题：此前硬编码 #131315 导致亮色主题下也强制暗屏 */
+  background: var(--bg);
+  transition: var(--tr-show);
+}
+.splash.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+
+.splash-box { width: min(340px, 82vw); }
+.splash-logo {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--s4);
+}
+.splash-logo i {
+  display: block;
+  width: 5px;
+  background: var(--acc);
+  transform-origin: bottom;
+  animation: splash-bar var(--t-slow) var(--ease) both;
+}
+.splash-logo i:nth-child(1) { height: 26px; animation-delay: .05s; }
+.splash-logo i:nth-child(2) { height: 26px; animation-delay: .12s; background: var(--acc2); }
+.splash-logo i:nth-child(3) { height: 26px; animation-delay: .19s; }
+@keyframes splash-bar {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+
+.splash-name {
+  font-family: var(--font-hud);
+  font-size: 26px;
+  letter-spacing: var(--ls-hud);
+  color: var(--fg);
+  text-transform: uppercase;
+  margin-bottom: var(--s5);
+}
+.splash-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-mute);
+  min-height: 1.4em;
+  margin-bottom: var(--s2);
+}
+.splash-bar-outer {
+  height: 3px;
+  background: var(--panel-hi);
+  margin-top: var(--s4);
+  overflow: hidden;
+}
+.splash-bar-inner {
+  height: 100%;
+  width: 0;
+  background: var(--acc);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 60%, transparent);
+  transition: width .18s linear;
+}
+.splash-pct {
+  font-family: var(--font-hud);
+  font-size: 11px;
+  letter-spacing: var(--ls-label);
+  color: var(--acc-text);
+  margin-top: var(--s2);
+  text-align: right;
+}
+
+/* ─────────── 8. 数字滚动 ─────────── */
+.stat-v[data-count] { font-variant-numeric: tabular-nums; }
+
+/* ─────────── 9. 标题逐字显现 ─────────── */
+@keyframes char-in {
+  from { opacity: 0; transform: translateY(14px) rotate(2deg); }
+  to   { opacity: 1; transform: none; }
+}
+.char-in { display: inline-block; animation: char-in .5s var(--ease) both; }
+
+/* ─────────── 10. 边框流光 ─────────── */
+@keyframes border-flow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.flow-border {
+  position: relative;
+}
+.flow-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent, var(--acc), transparent);
+  background-size: 200% 100%;
+  animation: border-flow 3.5s linear infinite;
+  opacity: .5;
+}
+
+/* ─────────── 12. 状态指示闪烁 ───────────
+   官网的 *_flashing 系列 keyframes 用于状态提示（实测 20 个 keyframes 里占 4 个）。
+   这里用在 404 的「信号中断」语义上 —— 是它唯一真正贴切的位置，
+   不做全站装饰性闪烁（那属于噪音）。 */
+.lost-blip {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--c-err);
+  animation: blip 1.5s steps(1, end) infinite;
+}
+@keyframes blip {
+  0%, 60% { opacity: 1; }
+  61%, 100% { opacity: .15; }
+}
+
+/* ─────────── 13. 页面转场遮罩 ───────────
+   三态滑动：底部进入 → 覆盖 → 顶部离开。
+   时长取舍：SPEC 的区块转场是 1s，但页面转场是**两段**（进 + 出），
+   照搬 1s 会让每次点击等待约 2s —— 那是不可接受的导航延迟。
+   所以进场 .42s（给用户即时反馈）、出场 .5s，总人工延迟约 0.9s，
+   且与网络抓取并行（见 motion.js 的 loader 实现）。 */
+
+.page-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+
+  transform: translateY(100%);
+  opacity: 0;
+  visibility: hidden;
+  /* 进场 .42s（给用户即时反馈）。数值必须与 motion.js 里 afterTransform(420) 一致，
+     否则可能出现"遮罩还没就位导航就继续了"的闪动。 */
+  transition:
+    transform .42s var(--ease),
+    opacity .42s var(--ease),
+    visibility .42s var(--ease);
+}
+
+/* 覆盖态 */
+.page-transition.is-in {
+  transform: translateY(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* 离开态：继续向上滑出，形成"整屏被推走"的感觉。
+   过渡写在目标状态上 —— CSS 取的是目标规则里的 transition，所以出场用 .5s。 */
+.page-transition.is-out {
+  transform: translateY(-100%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform .5s var(--ease),
+    opacity .5s var(--ease),
+    visibility .5s var(--ease);
+}
+
+/* 复位时禁止过渡，否则从 is-out 回到初始位置会反向播放一次动画 */
+.page-transition.no-anim { transition: none !important; }
+
+.pt-body { width: min(420px, 78vw); }
+
+.pt-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s3);
+}
+.pt-label {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--acc-text);
+}
+.pt-route {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--fg-faint);
+  display: flex;
+  gap: 6px;
+  max-width: 62%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pt-route em { font-style: normal; color: var(--acc); }
+
+.pt-track {
+  height: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+/* 不定式扫动：不假装知道进度。假进度条比没有更糟 —— 它会在 90% 停住然后骗人。 */
+.pt-scan {
+  display: block;
+  width: 34%;
+  height: 100%;
+  background: var(--acc);
+  box-shadow: var(--acc-glow);
+  animation: pt-scan 0.9s ease-in-out infinite;
+}
+@keyframes pt-scan {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(394%); }
+}
+
+/* 关掉浏览器默认的交叉淡入 —— 视觉完全交给上面的遮罩，
+   否则会出现"原生淡入 + 自定义滑动"两层动画叠加的糊感。 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* ─────────── 无障碍：尊重系统的减少动效设置 ─────────── */
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] { opacity: 1 !important; transform: none !important; clip-path: none !important; }
+  .splash, .ticker-track, .scroll-ruler, .sweep-line::after { display: none !important; }
+  [data-anim] { animation: none !important; }
+  /* 闪烁类动画在减少动效下必须停 —— 否则是最典型的光敏性不适来源 */
+  .lost-blip, .flow-border::before { animation: none !important; }
+  /* 转场遮罩不参与：减少动效偏好下退回浏览器默认的即时导航 */
+  .page-transition { display: none !important; }
+  .pt-scan { animation: none !important; }
+  /* 自定义光标与磁吸效果同样停用（motion.js 里有同条件判断，这里是双保险） */
+  .cursor-dot, .cursor-ring { display: none !important; }
+}
+
+/* 小屏隐藏刻度尺（空间不够） */
+@media (max-width: 1100px) {
+  .scroll-ruler { display: none; }
+}

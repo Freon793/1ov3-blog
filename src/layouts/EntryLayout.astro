@@ -1,0 +1,197 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import site from '../data/site.json';
+
+/*
+  KaTeX 的样式只在这里引入 —— 于是它只会进"用了 EntryLayout 的文章页"，
+  首页、列表页、404 都不会加载它（约 6KB brotli）。
+  数学公式只出现在正文里，没有理由让全站都付这份体积。
+  公式字体是 KaTeX CSS 里的 @font-face，浏览器只在实际渲染公式时才会去取，
+  所以没有公式的文章页也不会下载字体。
+*/
+import 'katex/dist/katex.min.css';
+
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  title: string;
+  /** 副标题：直接取 frontmatter 的 summary，由 md 文件自动生成，不必在正文里重复写 */
+  summary?: string;
+  date: Date;
+  updated?: Date;
+  kind: string;
+  tags?: string[];
+  status?: string;
+  stack?: string[];
+  link?: string;
+  repo?: string;
+  /**
+   * 原题链接（题解页用）。
+   * 由 src/utils/solutions.ts 的 problemUrl() 从 platform + problem 推导，
+   * 或在 frontmatter 里显式写 link。渲染成一个"查看原题 ↗"的小徽标，
+   * 带 data-problem-link 属性 —— verify-article.mjs 靠它核对每个题解页都有链接。
+   */
+  problemLink?: string;
+  /** 由 Astro 的 render() 提供，用于生成目录 */
+  headings?: Heading[];
+  /**
+   * 阅读时长（分钟）。由页面用 readingMinutes(entry.body) 按正文实际长度算好传入；
+   * 不传时退回旧的粗估（标题数），只为兼容尚未更新的调用方。
+   */
+  readingMin?: number;
+}
+
+const {
+  title,
+  summary,
+  date,
+  updated,
+  kind,
+  tags = [],
+  status,
+  stack = [],
+  link,
+  repo,
+  problemLink,
+  headings = [],
+  readingMin,
+} = Astro.props;
+const L = site.entry;
+
+const fmt = (d: Date) =>
+  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+/** 只收 h2/h3；h4 以下进目录会让侧栏过长反而难用 */
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const readMinutes = readingMin ?? Math.max(1, Math.round(headings.length * 0.6 + 3));
+---
+
+<BaseLayout title={title} description={summary}>
+  {/* 阅读进度：顶部 2px 条，由 motion.js 按正文滚动进度驱动宽度。
+      SPEC 的 transitioned props 里 width 出现 9 次 —— 用宽度做进度是官网的手法。 */}
+  <div class="read-progress" data-read-progress aria-hidden="true"><span></span></div>
+
+  <article class="shell entry">
+    <!-- 文章头部 -->
+    <header class="entry-head">
+      <div class="hud entry-meta" data-reveal>
+        {kind} / {fmt(date)}
+        {updated && <span class="entry-updated">&nbsp;· {L.updatedPrefix} {fmt(updated)}</span>}
+      </div>
+
+      <h1 class="entry-title" data-reveal="left" data-delay="1">{title}</h1>
+
+      {
+        summary && (
+          <p class="entry-subtitle" data-reveal data-delay="1">
+            {summary}
+          </p>
+        )
+      }
+
+      <div class="entry-facts" data-reveal data-delay="2">
+        {
+          status && (
+            <span class="hud hud-cyan">
+              {L.statusLabel} / {status}
+            </span>
+          )
+        }
+        <span class="entry-read">{readMinutes} MIN READ</span>
+        {
+          problemLink && (
+            /* 原题链接：新窗口打开（读者常要对着原题看代码，不该把题解页顶掉），
+               rel 里同时写 noopener 与 noreferrer —— 外链目标页拿不到来源页信息 */
+            <a
+              class="entry-problem"
+              data-problem-link
+              href={problemLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={problemLink}
+            >
+              {L.problemLink}
+              <span class="entry-problem-arrow" aria-hidden="true">↗</span>
+            </a>
+          )
+        }
+      </div>
+
+      {
+        stack.length > 0 && (
+          <div class="tags" data-reveal data-delay="2">
+            {stack.map((s) => (
+              <span class="tag">{s}</span>
+            ))}
+          </div>
+        )
+      }
+
+      {
+        (link || repo) && (
+          <div class="entry-actions" data-reveal data-delay="3">
+            {link && (
+              <a class="btn" href={link} target="_blank" rel="noopener">
+                {L.visit}
+              </a>
+            )}
+            {repo && (
+              <a class="btn btn-ghost" href={repo} target="_blank" rel="noopener">
+                {L.source}
+              </a>
+            )}
+          </div>
+        )
+      }
+
+      <div class="rainbow entry-rule" data-reveal="clip"></div>
+    </header>
+
+    <!-- 正文 + 目录。目录在 DOM 里位于正文之前：
+         窄屏时它出现在正文上方（符合阅读顺序），
+         宽屏时用 grid 放在左侧固定栏 —— 一份 DOM，两种排布。 -->
+    <div class="entry-body">
+      {
+        toc.length >= 3 && (
+          <nav class="toc" aria-label="目录" data-reveal>
+            <div class="toc-title">CONTENTS</div>
+            <ol>
+              {toc.map((h) => (
+                <li class={h.depth === 3 ? 'toc-h3' : 'toc-h2'}>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )
+      }
+
+      <div class="prose" data-reveal data-delay="2">
+        <slot />
+      </div>
+    </div>
+
+    <!-- 标签 -->
+    {
+      tags.length > 0 && (
+        <div class="entry-tags" data-reveal>
+          <div class="hud entry-meta">{L.tagsLabel}</div>
+          <div class="tags">
+            {tags.map((tg) => (
+              <span class="tag tag-sm">#{tg}</span>
+            ))}
+          </div>
+        </div>
+      )
+    }
+
+    <!-- 返回 -->
+    <div class="entry-back" data-reveal>
+      <a class="btn btn-ghost" href="/">← {L.backHome}</a>
+    </div>
+  </article>
+</BaseLayout>

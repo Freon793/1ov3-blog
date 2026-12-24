@@ -1,0 +1,37 @@
+---
+import { getCollection, render } from 'astro:content';
+import EntryLayout from '../../layouts/EntryLayout.astro';
+import { platformOf, problemUrl } from '../../utils/solutions';
+import { readingMinutes } from '../../utils/text';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('solutions', ({ data }) => !data.draft);
+  return entries.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const platform = platformOf(entry.data.platform);
+
+/* 原题链接：frontmatter 显式给的 link 优先，否则按平台 + 题号推导。
+   schema 里已经强制保证"推导不出来时必须填 link"，所以正常不会是 undefined；
+   真要是 undefined 就干脆不显示那个按钮 —— 宁可少一个入口，也不要一个死链。 */
+const problemLink = problemUrl(entry.data.platform, entry.data.problem, entry.data.link);
+---
+
+<EntryLayout
+  title={entry.data.title}
+  summary={entry.data.summary}
+  date={entry.data.date}
+  updated={entry.data.updated}
+  kind={platform.badge}
+  tags={[platform.label, entry.data.problem, entry.data.difficulty, ...entry.data.tags].filter(Boolean) as string[]}
+  problemLink={problemLink}
+  headings={headings}
+  readingMin={readingMinutes(entry.body)}
+>
+  <Content />
+</EntryLayout>

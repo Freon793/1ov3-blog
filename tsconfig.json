@@ -1,0 +1,14 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
+    // Astro 的 base tsconfig 只设了 "jsx": "preserve" 且不带 jsxImportSource，
+    // 这会让 .tsx 在 SSR（静态渲染）路径上退回经典运行时，
+    // 报 "React is not defined"。用 React 岛必须显式声明自动运行时。
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
+  }
+}
