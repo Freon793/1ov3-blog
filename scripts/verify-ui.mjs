@@ -9,13 +9,14 @@
 //        正文瞬间更新而旧图还在，看起来就是"点了没反应、主图不变"。
 //   这两类问题静态检查都看不见，所以这里真的开一个无头浏览器、真的点一次。
 //
-// 覆盖四块：
+// 覆盖五块：
 //   ① 相册详情页：切图、显影切换
 //   ② 首页票根带：自动缓慢滚动
 //   ③ 题解列表页：平台分栏 / 搜索 / 排序 —— 筛选是纯 JS 行为，
 //      静态检查最多只能证明"data-* 属性在 HTML 里"，证明不了
 //      "点下去卡片真的变少了、顺序真的换了"
 //   ④ 题解详情页：「查看原题 ↗」必须真的能点（可见、有面积、命中点就是它自己）
+//   ⑤ 长目录：滚轮只滚动目录，桌面和手机点击后标题避开吸顶导航
 //
 // 用法与降级：找不到 Edge/Chrome 时**跳过并退出 0**（不阻塞部署），
 // 找到就跑断言，失败退出 1。
@@ -70,6 +71,7 @@ const child = spawn(
     `--user-data-dir=${TMP}`,
     '--no-first-run',
     '--no-default-browser-check',
+    '--disable-extensions',
     '--disable-gpu',
     // 无头运行时页面可能被浏览器当成后台标签页：View Transition 会以
     // "Transition was aborted because of invalid state. Document hidden" 中止。
@@ -89,7 +91,7 @@ try {
   for (let i = 0; i < 80; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+      const page = list.find((t) => t.type === 'page' && t.url === 'about:blank' && t.webSocketDebuggerUrl);
       if (page) {
         wsUrl = page.webSocketDebuggerUrl;
         break;
@@ -571,6 +573,42 @@ try {
     check(`${label}：链接是 https 外链且新窗口打开`, /^https:\/\//.test(info.href) && info.target === '_blank' && /noopener/.test(info.rel), `${info.href} target=${info.target}`);
   }
 
+  // LC34 的目录足够长。向真实坐标发送滚轮，才能检出 Lenis 接管了目录滚动。
+  for (const width of [1366, 390]) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width, height: 800, deviceScaleFactor: 1, mobile: width === 390,
+    });
+    await goto(BASE + '/solutions/lc34/?toc=' + width);
+    // 扩展或首次启动页可能抢走焦点，后台标签无法可靠地接收滚轮。
+    await send('Page.bringToFront');
+    await evalJs('document.fonts.ready.then(() => true)');
+    if (width === 1366) {
+      await evalJs('window.scrollTo({ top: 950, behavior: "instant" })');
+      await sleep(400);
+      const before = await evalJs(`(() => {
+        const toc = document.querySelector('.toc');
+        const r = toc.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + 120, page: scrollY, top: toc.scrollTop };
+      })()`);
+      const point = { x: before.x, y: before.y };
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: 0, deltaY: 240 });
+      await sleep(800);
+      const after = await evalJs("({ page: scrollY, top: document.querySelector('.toc').scrollTop })");
+      check('长目录独立滚动，正文保持原位',
+        after.top > before.top && Math.abs(after.page - before.page) < 2,
+        JSON.stringify({ before, after }));
+    }
+    await evalJs(`document.querySelector('.toc a[href="#思路"]').click()`);
+    await sleep(1800);
+    const pos = await evalJs(`(() => {
+      const r = document.getElementById('思路').getBoundingClientRect();
+      return { hash: decodeURIComponent(location.hash), top: r.top, bottom: r.bottom,
+        nav: document.querySelector('.nav').getBoundingClientRect().bottom };
+    })()`);
+    check(`${width}px 目录跳转后标题完整可见`,
+      pos.hash === '#思路' && pos.top >= pos.nav && pos.bottom <= 800, JSON.stringify(pos));
+  }
   check('页面无 JS 报错', errors.length === 0, errors.join(' | '));
 } catch (e) {
   check('运行时校验执行完成', false, e.message);
@@ -593,4 +631,4 @@ if (failed.length) {
   console.log(`\n→ ${failed.length} 项运行时契约未满足`);
   process.exit(1);
 }
-console.log('\n→ 相册切图、首页票根带、题解筛选与「查看原题」链接在真实浏览器里表现正确');
+console.log('\n→ 相册切图、首页票根带、题解筛选、原题链接和目录交互通过浏览器验证');

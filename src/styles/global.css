@@ -1120,6 +1120,9 @@ main { min-height: 60vh; }
 }
 .entry-body > * { min-width: 0; }
 
+/* 目录跳转时正文可能还没淡入。只变透明度，避免位移使锚点在定位后又上移。 */
+.entry-body .prose[data-reveal] { transform: none; }
+
 .toc {
   border: var(--bw) solid var(--line);
   background: var(--panel);
@@ -1184,6 +1187,8 @@ main { min-height: 60vh; }
   overflow-wrap: anywhere;
 }
 .prose h2, .prose h3, .prose h4 {
+  /* 浏览器和 Lenis 都读取 scroll-margin，随双行手机导航的高度调整。 */
+  scroll-margin-top: calc(var(--nav-h) + var(--s4));
   font-family: var(--font-display);
   color: var(--fg);
   letter-spacing: var(--ls-display);

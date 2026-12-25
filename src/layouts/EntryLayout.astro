@@ -157,7 +157,7 @@ const readMinutes = readingMin ?? Math.max(1, Math.round(headings.length * 0.6 +
     <div class="entry-body">
       {
         toc.length >= 3 && (
-          <nav class="toc" aria-label="目录" data-reveal>
+          <nav class="toc" aria-label="目录" data-reveal data-lenis-prevent-wheel>
             <div class="toc-title">CONTENTS</div>
             <ol>
               {toc.map((h) => (
