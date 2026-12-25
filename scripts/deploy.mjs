@@ -387,40 +387,8 @@ docker exec -u 1000:1000 -w /app ${CONTAINER} sh -c '
   exit $rc
 '
 
-# 产物自检：构建"成功"不等于产物是对的。这里在**碰线上产物之前**先确认
-# 关键文件真的存在，缺任何一个就中止 —— 宁可这次不发，也不要发一个 404 站。
-echo '  · 产物自检'
-docker exec -u 1000:1000 -w /app ${CONTAINER} sh -c '
-  missing=""
-  for f in index.html 404.html solutions/index.html posts/index.html sitemap-index.xml; do
-    [ -f "/app/dist/$f" ] || missing="$missing $f"
-  done
-  n=$(find /app/dist -type f | wc -l)
-  # 静态站点至少两百个文件；只有几十个说明构建没跑完（2026-10-10 那次是 103 个、且没有 HTML）
-  if [ -n "$missing" ] || [ "$n" -lt 150 ]; then
-    echo "    ✗ 产物不完整：缺$missing（共 $n 个文件）"
-    echo "    ---- 构建日志末 20 行 ----"
-    tail -20 /tmp/build.log 2>/dev/null | sed "s/^/    /"
-    exit 1
-  fi
-  echo "    ✓ dist 完整（$n 个文件，index.html / 列表页 / sitemap 都在）"
-'
-
-echo '  · 同步到站点目录'
-# 先覆盖再清理，**不做 rm -rf 式的清空**：
-#   清空再拷贝的话，中途任何失败（磁盘满、进程被杀）都会留下一个空站点 ——
-#   2026-10-10 那次全站 404 就是这样来的。反过来最多留下几个旧文件，
-#   而且旧文件在清理步骤里马上会被删掉。容器里没有 rsync，所以用 shell 循环收尾。
-docker exec -u 1000:1000 -w /app ${CONTAINER} sh -c '
-  cp -r /app/dist/. /out/
-  cd /out
-  removed=0
-  for e in * .[!.]*; do
-    [ -e "$e" ] || continue
-    if [ ! -e "/app/dist/$e" ]; then rm -rf "$e"; removed=$((removed+1)); fi
-  done
-  echo "    清理了 $removed 个产物里已不存在的旧条目"
-'
+echo '  · 产物自检、同步和下架页面清理'
+docker exec -u 1000:1000 -w /app ${CONTAINER} node admin/sync-site.mjs /app/dist /out
 echo "    $(find ${SITE_DIR} -type f | wc -l) 个文件"
 # 同步之后再确认一次：写进去的和自检的是同一份（cp 出错、磁盘满之类）
 test -f ${SITE_DIR}/index.html || { echo '    ✗ 同步后 /out 里没有 index.html'; exit 1; }

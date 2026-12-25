@@ -397,6 +397,13 @@ if ('${mode}' === 'complete') {
     fs.mkdirSync(path.join(site, 'old-page'), { recursive: true });
     fs.writeFileSync(path.join(site, 'index.html'), 'OLD INDEX');
     fs.writeFileSync(path.join(site, 'old-page', 'index.html'), 'OLD PAGE');
+    for (const rel of ['posts/removed/index.html', 'essays/2026/draft/index.html',
+      'solutions/removed/index.html', 'solutions/removed/note.txt', 'uploads/album/index.html',
+      '_astro/previous.js']) {
+      const file = path.join(site, rel);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, 'OLD');
+    }
 
     const fake = path.join(dir, 'fake-build.mjs');
     fs.writeFileSync(fake, fakeBuild(mode), 'utf8');
@@ -443,6 +450,11 @@ if ('${mode}' === 'complete') {
         payload,
         siteIndex: read(path.join(site, 'index.html')),
         stalePage: read(path.join(site, 'old-page', 'index.html')),
+        nested: ['posts/removed/index.html', 'essays/2026/draft/index.html', 'solutions/removed/index.html']
+          .map((rel) => read(path.join(site, rel))),
+        removedDir: fs.existsSync(path.join(site, 'posts', 'removed')),
+        retained: ['solutions/removed/note.txt', 'uploads/album/index.html', '_astro/previous.js']
+          .map((rel) => read(path.join(site, rel))),
         siteFiles: countFiles(site),
       };
     } finally {
@@ -463,6 +475,8 @@ if ('${mode}' === 'complete') {
   check('发布①：构建成功 + 产物完整 → 返回成功', okCase.status === 200 && okCase.payload.ok === true, `HTTP ${okCase.status} ${okCase.payload.error || ''}`);
   check('发布①：线上产物真的换了新内容', okCase.siteIndex === 'NEW index.html', `site/index.html = ${JSON.stringify(okCase.siteIndex)}`);
   check('发布①：产物里已不存在的旧页面被清掉', okCase.stalePage === null, okCase.stalePage === null ? 'old-page/ 已删除' : '旧页面还在');
+  check('发布①：保留栏目时也清理下架页及空目录', okCase.nested.every((v) => v === null) && !okCase.removedDir);
+  check('发布①：保留上传文件、旧资源和同目录内的非页面文件', okCase.retained.every((v) => v === 'OLD'));
   check('发布①：日志里有产物自检与文件数', /产物自检/.test(okCase.payload.log) && /完整/.test(okCase.payload.log) && /已同步到/.test(okCase.payload.log), (okCase.payload.log || '').split('\n').slice(0, 3).join(' / '));
   check('发布①：构建输出原样回传（前端才显示得出来）', /假构建：完整产物/.test(okCase.payload.log));
 
@@ -473,6 +487,7 @@ if ('${mode}' === 'complete') {
   check('发布②：失败时也把构建日志带回来（前端能显示）', /假构建：写了一半/.test(failCase.payload.log || ''));
 
   const partCase = await publishCase('partial');
+  check('失败或产物不完整时不清理旧页面', [failCase, partCase].every((r) => r.nested.every((v) => v === 'OLD')));
   check('发布③：产物不完整 → 中止而不是照发', partCase.status === 500 && partCase.payload.ok === false, `HTTP ${partCase.status}`);
   check('发布③：指明是产物不完整', /产物不完整/.test(partCase.payload.error || ''), partCase.payload.error || '(无)');
   check('发布③：线上产物仍然没被动过', partCase.siteIndex === 'OLD INDEX' && partCase.stalePage === 'OLD PAGE', `site/index.html = ${JSON.stringify(partCase.siteIndex)}`);

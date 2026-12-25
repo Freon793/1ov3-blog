@@ -253,6 +253,23 @@ try {
   failures.push('真实 404 检查失败：' + e.message);
 }
 
+// 全新路径的 404 不能证明旧页面已经下架，必须检查曾经公开过的原网址。
+const retired = [
+  '/posts/placeholder-02/', '/posts/placeholder-03/', '/posts/typography-showcase/',
+  '/essays/placeholder-01/', '/essays/placeholder-02/',
+];
+const retiredResults = await Promise.allSettled(retired.map((url) => fetchText(BASE + url)));
+let removed = 0;
+for (const [i, result] of retiredResults.entries()) {
+  if (result.status === 'fulfilled' && result.value.status === 404 && result.value.text.includes('lost-ghost')) {
+    removed++;
+  } else {
+    const reason = result.status === 'rejected' ? result.reason.message : 'HTTP ' + result.value.status;
+    failures.push(`旧样稿 ${retired[i]} 未返回自定义 404（${reason}）`);
+  }
+}
+console.log(`旧样稿下架：${removed}/${retired.length}`);
+
 console.log('');
 if (failures.length) {
   console.log(`→ ${failures.length} 项失败`);

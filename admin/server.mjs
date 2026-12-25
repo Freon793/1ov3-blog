@@ -8,6 +8,7 @@
  *  - 零外部服务依赖
  */
 import express from 'express';
+import { syncToSite } from './sync-site.mjs';
 import multer from 'multer';
 import matter from 'gray-matter';
 import fs from 'node:fs';
@@ -666,36 +667,6 @@ function run(cmd, args, cwd) {
       清空再拷贝的话，中途任何失败都会留下一个空站点；反过来最多留下几个旧文件。
    ④ 同步后确认 /out/index.html 真的在。 */
 
-/** 产物自检：返回 { ok, missing, count } */
-function checkDist() {
-  const need = ['index.html', '404.html', 'solutions/index.html', 'posts/index.html', 'essays/index.html', 'sitemap-index.xml'];
-  const missing = need.filter((f) => !fs.existsSync(path.join(DIST_DIR, f)));
-  let count = 0;
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.isDirectory()) walk(path.join(dir, e.name));
-      else count++;
-    }
-  };
-  if (fs.existsSync(DIST_DIR)) walk(DIST_DIR);
-  // 静态站正常在 200 个文件左右；只剩几十个说明构建没跑完
-  return { ok: missing.length === 0 && count >= 150, missing, count };
-}
-
-/** 把 dist 同步到线上目录：先覆盖/新增，再删掉产物里已经没有的旧条目 */
-function syncToSite() {
-  fs.mkdirSync(SITE_OUT, { recursive: true });
-  fs.cpSync(DIST_DIR, SITE_OUT, { recursive: true, force: true });
-  const stale = [];
-  for (const e of fs.readdirSync(SITE_OUT)) {
-    if (!fs.existsSync(path.join(DIST_DIR, e))) {
-      fs.rmSync(path.join(SITE_OUT, e), { recursive: true, force: true });
-      stale.push(e);
-    }
-  }
-  return stale;
-}
-
 app.post('/api/publish', requireAuth, async (_req, res) => {
   try {
     const t0 = Date.now();
@@ -711,18 +682,16 @@ app.post('/api/publish', requireAuth, async (_req, res) => {
     log += '  ✓ 构建完成\n';
 
     log += '[2/5] 产物自检…\n';
-    const dist = checkDist();
-    if (!dist.ok) {
-      log +=
-        `  ✗ 产物不完整：${dist.missing.length ? '缺少 ' + dist.missing.join('、') : ''}` +
-        `${dist.missing.length && dist.count < 150 ? '；' : ''}${dist.count < 150 ? `只有 ${dist.count} 个文件（少于 150）` : ''}\n` +
-        '    线上产物未改动 —— 这次不发，先把构建问题查清楚。\n';
-      return res.status(500).json({ ok: false, log, error: '产物不完整，已中止发布' });
+    let published;
+    try {
+      published = syncToSite(DIST_DIR, SITE_OUT);
+    } catch (err) {
+      log += '  ✗ ' + err.message + '\n';
+      return res.status(500).json({ ok: false, log, error: err.message });
     }
-    log += `  ✓ dist 完整（${dist.count} 个文件）\n`;
-
+    const { count, stale } = published;
+    log += `  ✓ dist 完整（${count} 个文件）\n`;
     log += '[3/5] 同步到站点目录…\n';
-    const stale = syncToSite();
     if (!fs.existsSync(path.join(SITE_OUT, 'index.html'))) {
       log += '  ✗ 同步后 ' + SITE_OUT + '/index.html 不存在，线上可能已异常！\n';
       return res.status(500).json({ ok: false, log, error: '同步结果异常：站点目录缺少 index.html' });
@@ -735,7 +704,7 @@ app.post('/api/publish', requireAuth, async (_req, res) => {
     log += '  ' + purge.msg + '\n';
 
     log += '[5/5] 完成，用时 ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒\n';
-    res.json({ ok: true, log, ms: Date.now() - t0, purged: purge.done, files: dist.count });
+    res.json({ ok: true, log, ms: Date.now() - t0, purged: purge.done, files: count });
   } catch (e) {
     fail(res, e);
   }
